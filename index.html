@@ -196,6 +196,29 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .salary .ot .sep { border-left: 1px solid var(--line); }
 .salary tr.cur td { background: var(--accent-soft); font-weight: 600; }
 .tabs .ts { display: none; }
+.numctl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; align-items: center; }
+.numctl[hidden] { display: none; }
+.numctl .nudge { width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 1; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 5px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.numctl .nudge:hover { border-color: var(--accent); color: var(--accent); }
+.numctl .nudge:active { background: var(--accent-soft); }
+.numctl input[type=number] { text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.numctl input[type=number]::-webkit-inner-spin-button, .numctl input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.numctl input[type=range] { grid-column: 1 / -1; width: 100%; height: 22px; margin: 0; padding: 0; border: 0; background: transparent; accent-color: var(--accent); cursor: pointer; }
+@media (pointer: coarse) { .numctl .nudge { width: 40px; height: 40px; } .numctl input[type=range] { height: 28px; } }
+.taxinfo { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
+.taxinfo summary { font-size: 14px; font-weight: 600; color: var(--accent); }
+.taxinfo .taxview { max-width: 340px; margin: 12px 0; }
+.taxinfo h4 { margin: 18px 0 6px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.taxinfo table { min-width: 520px; font-size: 13px; }
+.taxinfo td.band { white-space: normal; }
+.taxinfo tr.zero td { color: var(--muted); }
+.taxinfo tr.total td { font-weight: 600; border-bottom: 0; }
+.taxinfo .lead { background: var(--accent-soft); border-radius: 5px; padding: 10px 12px; font-size: 14px; display: grid; gap: 6px; }
+.taxinfo .lead b { font-family: var(--font-num); }
+.taxinfo ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); max-width: 72ch; }
+.taxinfo li { margin: 6px 0; }
+.taxinfo li b { color: var(--fg); font-weight: 500; }
+.chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 10px; font-size: 11px; font-family: var(--font-body); font-weight: 600; background: var(--accent-soft); color: var(--loss); white-space: nowrap; vertical-align: 1px; }
 .quick .sep { border-left: 1px solid var(--line); }
 .quick .realc { color: var(--accent); font-weight: 500; }
 .quick tr.total td { font-weight: 600; border-bottom: 0; }
@@ -245,7 +268,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   <header>
     <div class="brand">
       <!-- Version: four decimals, start 0.1000, add 0.0001 to the last decimal on every update. -->
-      <h1>Real Rate <span class="ver num" title="Version">0.1013</span></h1>
+      <h1>Real Rate <span class="ver num" title="Version">0.1015</span></h1>
       <div class="by">Made by <a href="https://twitter.com/ToejahMM" target="_blank" rel="noopener noreferrer">@ToejahMM</a></div>
     </div>
     <span class="status" id="status" role="status">Loading…</span>
@@ -390,6 +413,13 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       </fieldset>
     </div>
     <div id="salaryOut" aria-live="polite"></div>
+    <details class="taxinfo" id="taxinfo">
+      <summary>How your tax is worked out</summary>
+      <label for="s-taxview" class="taxview">Show the breakdown for
+        <select id="s-taxview"></select>
+      </label>
+      <div id="taxInfoBody"></div>
+    </details>
   </section>
   </div>
 
@@ -712,7 +742,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       row(selfEmp ? "Left after tax and NI" : "Take-home", net, "total") +
       '</tbody></table></div>' +
       '<div class="explain">In a typical week you are paid for <b>' + hrs(s.weekHours) + ' h</b> and work <b>' + hrs(workedWeek) + ' h</b>. The pay is the same either way. <b>Paid hour</b> divides it by the hours you are paid for. <b>Real hour</b> divides it by the hours you actually work.</div>' +
-      '<div class="fine">Week = ' + hrs(s.weekHours) + ' h paid \u00d7 your average base rate of ' + money(t.baseNominal) + '/h = ' + money(weekly) + '. Overtime multipliers are left out of this projection, so use the Planner tab for overtime. Month = week \u00d7 ' + s.weeks + ' \u00f7 12. Year = week \u00d7 ' + s.weeks + '. Uses 2026/27 rates for England, Wales and Northern Ireland, tax code 1257L, and no ' + (pensionOn() ? '' : 'pension, ') + 'student loan or other income. Scottish tax rates differ. Change hours and weeks under Defaults for new days.' + penNote() + '</div></div>';
+      '<div class="fine">Week = ' + hrs(s.weekHours) + ' h paid \u00d7 your average base rate of ' + money(t.baseNominal) + '/h = ' + money(weekly) + '. Overtime multipliers are left out of this projection, so use the Planner tab for overtime. Month = week \u00d7 ' + s.weeks + ' \u00f7 12. Year = week \u00d7 ' + s.weeks + '. Uses 2026/27 rates for England, Wales and Northern Ireland, tax code 1257L, and no ' + (pensionOn() ? '' : 'pension, ') + 'student loan or other income. Scottish tax rates differ. Change hours and weeks under Defaults for new days.' + penNote() + ' <a href="#salary" class="taxlink">How tax is worked out</a>.</div></div>';
   }
   var PIDS = { paidWeek: "p-paid", workedWeek: "p-worked", rate: "p-rate", otPaid: "p-otpaid", otWorked: "p-otworked", otMult: "p-otmult", otTimes: "p-ottimes" };
   function planner() {
@@ -879,7 +909,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
         (Math.abs(gap) > 0.001 ? ' (' + hrs(Math.abs(gap)) + ' h ' + (gap > 0 ? 'paid but not worked' : 'worked but not paid') + ')' : '') + '.' +
         (q.shifts > 0 ? ' Each shift pays <b>' + money(pay / q.shifts) + '</b>' + (gbp ? ', about <b>' + money(net / q.shifts) + '</b> after tax' : '') + '.' : '') +
         (q.mult !== 1 ? ' Rate \u00d7 ' + hrs(q.mult) + ' = ' + money(q.rate * q.mult) + '/h.' : '') + '</div>' +
-      '<div class="fine">Month = week \u00d7 ' + s.weeks + ' \u00f7 12. Year = week \u00d7 ' + s.weeks + ' (your weeks per year, set under Defaults on the Log days tab).' + (gbp ? ' Tax assumes every working week is like this one, using 2026/27 rates for England, Wales and Northern Ireland, tax code 1257L, no ' + (pensionOn() ? '' : 'pension or ') + 'student loan.' : ' Tax is only estimated for GBP.') + penNote() + ' Not added to your logged days.</div>';
+      '<div class="fine">Month = week \u00d7 ' + s.weeks + ' \u00f7 12. Year = week \u00d7 ' + s.weeks + ' (your weeks per year, set under Defaults on the Log days tab).' + (gbp ? ' Tax assumes every working week is like this one, using 2026/27 rates for England, Wales and Northern Ireland, tax code 1257L, no ' + (pensionOn() ? '' : 'pension or ') + 'student loan.' : ' Tax is only estimated for GBP.') + penNote() + ' Not added to your logged days. <a href="#salary" class="taxlink">How tax is worked out</a>.</div>';
   }
   function quickInput() {
     var o = { mode: $("q-mode").value === "total" ? "total" : "shift" };
@@ -900,7 +930,84 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     var a = document.activeElement; if (a && a.id && a.id.indexOf("s-") === 0) return;
     var c = salary(); Object.keys(SIDS).forEach(function (k) { $(SIDS[k]).value = c[k]; }); $("s-basis").value = c.basis;
   }
+  // Which part of the yearly pay is taxed by income tax and by NI, after pension (same rules as payDeductions).
+  function taxedIncome(gross) {
+    var p = pension(), selfEmp = state.settings.payType === "self";
+    if (!pensionOn()) return { it: gross, ni: gross };
+    var base = p.basis === "all" ? gross : Math.min(Math.max(gross - 6240, 0), 50270 - 6240), c = base * p.pct / 100, t = penType();
+    if (t === "sacrifice") return { it: Math.max(0, gross - c), ni: Math.max(0, gross - c) };
+    if (t === "netpay") return { it: Math.max(0, gross - c), ni: gross };
+    return { it: gross, ni: gross };
+  }
+  var BAND_NAMES = ["tax-free", "the 20% basic rate", "the 40% higher rate", "the 60% zone", "the 45% additional rate"];
+  var BAND_CHIPS = ["", "into 20% band", "into 40% band", "into 60% zone", "into 45% band"];
+  function bandIndex(taxable) { return taxable <= 12570 ? 0 : taxable <= 50270 ? 1 : taxable <= 100000 ? 2 : taxable <= 125140 ? 3 : 4; }
+  function bandOfGross(gross) { return bandIndex(taxedIncome(gross).it); }
+  function renderTaxInfo() {
+    var box = $("taxinfo"), s = state.settings, selfEmp = s.payType === "self";
+    box.hidden = s.currency !== "GBP"; if (box.hidden) return;
+    var c = salary(), basicYear = c.hours * c.rate * c.weeks, shiftPay = c.othours * c.rate * c.otmult, perYear = c.basis === "week" ? c.weeks : 12, per = c.basis === "week" ? "week" : "month";
+    if (!(basicYear > 0)) { $("taxInfoBody").innerHTML = '<div class="empty">Enter your hours and rate above.</div>'; return; }
+    // pick list: basic pay, then each overtime row
+    var sel = $("s-taxview"), want = sel.value || "0", opts = "";
+    for (var n = 0; n <= c.rows; n++) opts += '<option value="' + n + '">' + (n === 0 ? "Basic pay" : "With " + n + " overtime shift" + (n === 1 ? "" : "s") + " a " + per) + '</option>';
+    if (sel.innerHTML !== opts) { sel.innerHTML = opts; }
+    sel.value = +want <= c.rows ? want : "0";
+    var n0 = +sel.value, g = basicYear + n0 * shiftPay * perYear, d = payDeductions(g), ti = taxedIncome(g);
+    // income tax bands
+    var x = ti.it, pa = Math.max(0, 12570 - Math.max(0, (x - 100000) / 2)), t = Math.max(0, x - pa);
+    var bands = [
+      ["Personal allowance", "\u00a30 to " + money0(pa), 0, Math.min(x, pa)],
+      ["Basic rate", money0(pa) + " to " + money0(pa + 37700), 0.20, Math.min(t, 37700)],
+      ["Higher rate", money0(pa + 37700) + " to \u00a3125,140", 0.40, Math.max(0, Math.min(t, 125140) - 37700)],
+      ["Additional rate", "over \u00a3125,140", 0.45, Math.max(0, t - 125140)]
+    ];
+    function money0(v) { return "\u00a3" + Math.round(v).toLocaleString("en-GB"); }
+    function bandRows(list) {
+      return list.map(function (b) {
+        var tax = b[3] * b[2];
+        return '<tr' + (b[3] > 0 ? '' : ' class="zero"') + '><td class="band">' + b[0] + ' <span style="color:var(--muted)">(' + b[1] + ')</span></td><td class="num">' + Math.round(b[2] * 100) + '%</td><td class="num">' + money(b[3]) + '</td><td class="num">' + money(tax) + '</td><td class="num">' + money(tax / 12) + '</td></tr>';
+      }).join("");
+    }
+    var itTotal = bands.reduce(function (a, b) { return a + b[3] * b[2]; }, 0);
+    var y = ti.ni, main = selfEmp ? 0.06 : 0.08;
+    var niBands = [["Below the threshold", "\u00a30 to \u00a312,570", 0, Math.min(y, 12570)], ["Main rate", "\u00a312,570 to \u00a350,270", main, Math.max(0, Math.min(y, 50270) - 12570)], ["Upper rate", "over \u00a350,270", 0.02, Math.max(0, y - 50270)]];
+    var niTotal = niBands.reduce(function (a, b) { return a + b[3] * b[2]; }, 0);
+    var head = '<thead><tr><th>Band</th><th>Rate</th><th>Your pay in it (year)</th><th>Tax (year)</th><th>Tax (month)</th></tr></thead>';
+    // where you are and what's next
+    var idx = bandIndex(x), all = d.tax + d.ni + d.pen, avg = g > 0 ? all / g : 0;
+    var up = payDeductions(g + 100), keep100 = 100 - ((up.tax + up.ni + up.pen) - all);
+    var next = "";
+    if (idx < 4) {
+      var lo = g, hi = g + 400000;
+      while (hi - lo > 0.005) { var mid = (lo + hi) / 2; if (bandOfGross(mid) > idx) hi = mid; else lo = mid; }
+      var gap = hi - g, shifts = shiftPay > 0 ? gap / (shiftPay * perYear) : null;
+      next = '<div>You are in <b style="font-family:inherit">' + BAND_NAMES[idx] + '</b>. You can earn another <b>' + money(gap) + '</b> a year (' + money(gap / 12) + ' a month' +
+        (shifts != null ? ', about ' + (Math.round(shifts * 10) / 10) + ' more overtime shift' + (Math.round(shifts * 10) / 10 === 1 ? '' : 's') + ' a ' + per : '') + ') before the next part of your pay is taxed at ' + BAND_NAMES[idx + 1] + '.</div>';
+    } else next = '<div>You are in <b style="font-family:inherit">' + BAND_NAMES[4] + '</b>, the top band.</div>';
+    $("taxInfoBody").innerHTML =
+      '<div class="lead">' +
+        '<div>Pay before tax: <b>' + money(g) + '</b> a year. Income tax <b>' + money(d.tax) + '</b>, National Insurance <b>' + money(d.ni) + '</b>' + (d.pen > 0 ? ', pension <b>' + money(d.pen) + '</b>' : '') + '. That is <b>' + (Math.round(avg * 1000) / 10) + '%</b> of your pay overall (your average rate).</div>' +
+        '<div>From your next \u00a3100 of pay you keep <b>' + money(keep100) + '</b>. That ' + (Math.round((100 - keep100) * 10) / 10) + '% is your marginal rate' + (d.pen > 0 ? ' (tax, NI and pension)' : '') + ': what extra hours and overtime are really taxed at.</div>' +
+        next +
+      '</div>' +
+      '<h4>Income tax</h4><div class="scroll"><table>' + head + '<tbody>' + bandRows(bands) +
+        '<tr class="total"><td>Total income tax</td><td></td><td class="num">' + money(x) + '</td><td class="num">' + money(itTotal) + '</td><td class="num">' + money(itTotal / 12) + '</td></tr></tbody></table></div>' +
+      (pa < 12570 ? '<div class="explain" style="margin-top:6px">Your tax-free allowance is cut to ' + money(pa) + ' because taxed pay is over \u00a3100,000.</div>' : '') +
+      (ti.it !== g ? '<div class="explain" style="margin-top:6px">Income tax is worked out on ' + money(ti.it) + ', which is your pay after your ' + PEN_TYPES[penType()] + ' pension.</div>' : '') +
+      '<h4>' + (selfEmp ? 'Class 4 National Insurance' : 'National Insurance') + '</h4><div class="scroll"><table>' + head.replace(/Tax \(/g, 'NI (') + '<tbody>' + bandRows(niBands) +
+        '<tr class="total"><td>Total National Insurance</td><td></td><td class="num">' + money(y) + '</td><td class="num">' + money(niTotal) + '</td><td class="num">' + money(niTotal / 12) + '</td></tr></tbody></table></div>' +
+      '<h4>Good to know</h4><ul>' +
+        '<li><b>Moving into a higher band only affects the pay above the line.</b> If you go \u00a31,000 over \u00a350,270, only that \u00a31,000 is taxed at 40%. Everything below it is taxed exactly as before. Earning more never leaves you with less take-home.</li>' +
+        '<li><b>That is why overtime can feel taxed harder.</b> Overtime sits on top of your normal pay, so it is taxed at your marginal rate (' + (Math.round((100 - keep100) * 10) / 10) + '% for you now), not your average rate (' + (Math.round(avg * 1000) / 10) + '%).</li>' +
+        '<li><b>The 60% zone.</b> Between \u00a3100,000 and \u00a3125,140 you lose \u00a31 of tax-free allowance for every \u00a32 you earn, so that slice is taxed at about 60%, or 62% with NI. Pension contributions through net pay or salary sacrifice can bring you back under \u00a3100,000.</li>' +
+        '<li><b>A big overtime month can look over-taxed on your payslip.</b> PAYE takes tax each payday as if that month\u2019s pay carried on all year. With a normal tax code (1257L) it is cumulative, so a quieter month later gets some back and it evens out over the tax year (6 April to 5 April).</li>' +
+        '<li><b>National Insurance</b> is ' + (selfEmp ? '6% (Class 4)' : '8%') + ' between \u00a312,570 and \u00a350,270 and 2% above, worked out on each pay period rather than across the year.</li>' +
+        '<li>These figures use 2026/27 rates for England, Wales and Northern Ireland and tax code 1257L. Scottish rates and student loans are not included.</li>' +
+      '</ul>';
+  }
   function renderSalary() {
+    renderTaxInfo();
     var c = salary(), s = state.settings, gbp = s.currency === "GBP", selfEmp = s.payType === "self";
     var basicWeek = c.hours * c.rate, basicYear = basicWeek * c.weeks;
     var shiftPay = c.othours * c.rate * c.otmult, perYear = c.basis === "week" ? c.weeks : 12;
@@ -915,7 +1022,8 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     for (var n = 0; n <= c.rows; n++) {
       var x = calc(n), extra = x.net - b.net, shifts = n * perYear;
       var gExtra = x.g - b.g;
-      rows += '<tr' + (n === 0 ? ' class="cur"' : '') + '><td>' + (n === 0 ? "None (basic)" : n + " a " + per) + '</td>' +
+      var bi = gbp ? bandOfGross(x.g) : 0, prevBi = gbp && n > 0 ? bandOfGross(calc(n - 1).g) : bi;
+      rows += '<tr' + (n === 0 ? ' class="cur"' : '') + '><td>' + (n === 0 ? "None (basic)" : n + " a " + per) + (n > 0 && bi > prevBi ? '<span class="chip" title="Part of this pay is taxed at ' + BAND_NAMES[bi] + '">' + BAND_CHIPS[bi] + '</span>' : '') + '</td>' +
         // before tax
         '<td class="num sep">' + money(x.g / 12) + '</td><td class="num">' + money(x.g) + '</td><td class="num">' + (n === 0 ? "\u2014" : "+" + money(gExtra / 12)) + '</td>' +
         (gbp ?
@@ -944,7 +1052,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
         '<tr><th>Overtime shifts</th><th class="sep">Month</th><th>Year</th><th>Extra / month</th>' +
         (gbp ? '<th class="sep">' + (pensionOn() ? 'Tax, NI &amp; pension' : 'Tax &amp; NI') + ' / month</th><th class="sep">Month</th><th>Year</th><th>Extra / month</th><th>Kept per shift</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<div class="fine">Week = year \u00f7 ' + c.weeks + ' paid weeks. Month = year \u00f7 12. Overtime shifts ' + (per === "week" ? "per week happen in each of your " + c.weeks + " paid weeks" : "per month happen every month") + '. ' +
-        (gbp ? '"Kept per shift" is the extra take-home divided by the overtime shifts in that row, so it is the average each shift adds after income tax, ' + (selfEmp ? "Class 4 " : "") + 'National Insurance' + (pensionOn() ? ' and pension' : '') + '. It drops when overtime pushes you into a higher band. Uses 2026/27 rates for England, Wales and Northern Ireland, tax code 1257L, no ' + (pensionOn() ? '' : 'pension or ') + 'student loan. Pay type is set under Defaults on the Log days tab.' + penNote() : 'Tax is only estimated for GBP.') + '</div>';
+        (gbp ? '"Kept per shift" is the extra take-home divided by the overtime shifts in that row, so it is the average each shift adds after income tax, ' + (selfEmp ? "Class 4 " : "") + 'National Insurance' + (pensionOn() ? ' and pension' : '') + '. It drops when overtime pushes you into a higher band. Uses 2026/27 rates for England, Wales and Northern Ireland, tax code 1257L, no ' + (pensionOn() ? '' : 'pension or ') + 'student loan. Pay type is set under Defaults on the Log days tab.' + penNote() + ' <a href="#salary" class="taxlink">How your tax is worked out</a>.' : 'Tax is only estimated for GBP.') + '</div>';
   }
   function fillPension() {
     var a = document.activeElement; if (a && a.id && a.id.indexOf("pn-") === 0) return;
@@ -1113,7 +1221,73 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   }
   function stopEdit() { state.editing = null; fillFormDefaults(); renderPreview(); renderLog(); }
 
+  /* ---------- sliders and nudge buttons ---------- */
+  // id: [slider min, slider max, slider step, nudge step]. Sliders stretch if a typed value is outside the range.
+  var RANGES = {
+    "f-worked": [0, 24, 0.25, 0.25], "f-paid": [0, 24, 0.25, 0.25], "f-rate": [0, 50, 0.01, 0.01], "f-mult-x": [1, 3, 0.05, 0.05],
+    "d-rate": [0, 50, 0.01, 0.01], "d-paid": [0, 24, 0.25, 0.25], "d-hpw": [1, 80, 0.25, 0.25], "d-weeks": [1, 52, 1, 1], "d-ot": [1, 3, 0.05, 0.05],
+    "wi-rate": [0, 50, 0.01, 0.01],
+    "p-paid": [0, 80, 0.25, 0.25], "p-worked": [0, 80, 0.25, 0.25], "p-rate": [0, 50, 0.01, 0.01], "p-otpaid": [0, 24, 0.25, 0.25], "p-otworked": [0, 24, 0.25, 0.25], "p-otmult": [1, 3, 0.05, 0.05], "p-ottimes": [0, 20, 1, 1],
+    "q-shifts": [0, 7, 1, 1], "q-paid": [0, 24, 0.25, 0.25], "q-worked": [0, 24, 0.25, 0.25], "q-rate": [0, 50, 0.01, 0.01], "q-mult": [1, 3, 0.05, 0.05],
+    "s-hours": [0, 80, 0.25, 0.25], "s-rate": [0, 50, 0.01, 0.01], "s-weeks": [1, 52, 1, 1], "s-othours": [0, 24, 0.25, 0.25], "s-otmult": [1, 3, 0.05, 0.05],
+    "pn-pct": [0, 20, 0.5, 0.5], "pn-emp": [0, 20, 0.5, 0.5],
+    "fu-mpg": [1, 80, 0.1, 0.1], "fu-dist": [0, 600, 1, 1], "fu-shifts": [0, 7, 1, 1], "fu-price": [100, 250, 0.1, 0.1], "fu-step": [0.5, 10, 0.5, 0.5], "fu-pstep": [0.5, 20, 0.5, 0.5]
+  };
+  function decimals(step) { var t = String(step); return t.indexOf(".") < 0 ? 0 : t.length - t.indexOf(".") - 1; }
+  function enhanceNumbers() {
+    var desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+    Object.keys(RANGES).forEach(function (id) {
+      var inp = $(id); if (!inp || inp.type !== "number") return;
+      var cfg = RANGES[id], dec = Math.max(decimals(cfg[2]), decimals(cfg[3]));
+      var wrap = document.createElement("span"); wrap.className = "numctl";
+      var minus = document.createElement("button"), plus = document.createElement("button"), range = document.createElement("input");
+      minus.type = plus.type = "button"; minus.className = plus.className = "nudge"; minus.tabIndex = plus.tabIndex = -1;
+      minus.textContent = "\u2212"; plus.textContent = "+";
+      var name = (inp.closest("label") ? inp.closest("label").textContent : id).trim();
+      minus.setAttribute("aria-label", "Decrease " + name); plus.setAttribute("aria-label", "Increase " + name);
+      range.type = "range"; range.min = cfg[0]; range.max = cfg[1]; range.step = cfg[2]; range.tabIndex = -1; range.setAttribute("aria-hidden", "true");
+      inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(minus); wrap.appendChild(inp); wrap.appendChild(plus); wrap.appendChild(range);
+      wrap.hidden = inp.hidden;
+      new MutationObserver(function () { wrap.hidden = inp.hidden; }).observe(inp, { attributes: true, attributeFilter: ["hidden"] });
+      function syncRange() {
+        var v = parseFloat(desc.get.call(inp)); if (!isFinite(v)) return;
+        if (v > +range.max) range.max = Math.ceil(v * 1.25 / cfg[2]) * cfg[2];
+        if (v < +range.min) range.min = Math.floor(v);
+        range.value = v;
+      }
+      // keep the slider in step when the app fills the box itself
+      Object.defineProperty(inp, "value", { configurable: true, get: function () { return desc.get.call(this); }, set: function (v) { desc.set.call(this, v); syncRange(); } });
+      inp.addEventListener("input", syncRange);
+      function setTo(v, events) {
+        var lo = inp.min !== "" ? +inp.min : -Infinity, hi = inp.max !== "" ? +inp.max : Infinity;
+        v = Math.min(hi, Math.max(lo, v));
+        inp.value = String(parseFloat(v.toFixed(dec)));
+        events.forEach(function (t) { inp.dispatchEvent(new Event(t, { bubbles: true })); });
+      }
+      range.addEventListener("input", function () { setTo(+range.value, ["input"]); });
+      range.addEventListener("change", function () { inp.dispatchEvent(new Event("change", { bubbles: true })); });
+      // tap to nudge; hold to repeat, speeding up after a moment
+      function nudge(dir, mult) { var cur = parseFloat(desc.get.call(inp)); if (!isFinite(cur)) cur = cfg[0]; setTo(cur + dir * cfg[3] * mult, ["input"]); }
+      [[minus, -1], [plus, 1]].forEach(function (pair) {
+        var btn = pair[0], dir = pair[1], timer = null, delay = null, count = 0;
+        function stop() {
+          clearTimeout(delay); clearInterval(timer);
+          if (count > 0) inp.dispatchEvent(new Event("change", { bubbles: true }));
+          timer = delay = null; count = 0;
+        }
+        btn.addEventListener("pointerdown", function (ev) {
+          ev.preventDefault(); count = 1; nudge(dir, 1);
+          delay = setTimeout(function () { timer = setInterval(function () { count++; nudge(dir, count > 15 ? 10 : 1); }, 70); }, 400);
+        });
+        ["pointerup", "pointerleave", "pointercancel"].forEach(function (t) { btn.addEventListener(t, stop); });
+        btn.addEventListener("click", function (ev) { if (ev.detail === 0) { nudge(dir, 1); inp.dispatchEvent(new Event("change", { bubbles: true })); } }); // keyboard
+      });
+      syncRange();
+    });
+  }
+
   function init() {
+    enhanceNumbers();
     $("modes").addEventListener("click", function (ev) {
       var m = ev.target.getAttribute && ev.target.getAttribute("data-mode"); if (!m) return;
       if (m === "custom" && state.mode !== "custom") { var r = range(); state.from = r[0]; state.to = r[1]; }
@@ -1196,6 +1370,13 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     showTab(startTab, false);
     Object.keys(SIDS).forEach(function (k) { $(SIDS[k]).addEventListener("input", salaryInput); });
     $("s-basis").addEventListener("change", salaryInput);
+    $("s-taxview").addEventListener("change", renderTaxInfo);
+    document.addEventListener("click", function (ev) {
+      var a = ev.target.closest && ev.target.closest(".taxlink"); if (!a) return;
+      ev.preventDefault(); showTab("salary", false);
+      if (location.hash !== "#salary") location.hash = "salary";
+      $("taxinfo").open = true; $("taxinfo").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
     ["pn-pct", "pn-emp"].forEach(function (id) { $(id).addEventListener("input", pensionInput); });
     ["pn-type", "pn-basis"].forEach(function (id) { $(id).addEventListener("change", pensionInput); });
     $("s-weeks").addEventListener("change", function () { $("s-weeks").value = salary().weeks; });
