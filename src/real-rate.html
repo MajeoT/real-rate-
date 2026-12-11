@@ -217,6 +217,13 @@ label.check input { width: auto; }
 .adjbtns { display: flex; gap: 8px; flex-wrap: wrap; }
 .pdwarn { margin-top: 10px; padding: 8px 12px; border-radius: 5px; background: var(--accent-soft); color: var(--loss); font-size: 13px; }
 .pdextra[hidden] { display: none; }
+.pdwhenbox { padding-block: 12px; }
+#pd-when summary { font-size: 14px; color: var(--fg); }
+#pd-when summary b { font-weight: 600; }
+#pd-when summary .chg { color: var(--accent); font-weight: 500; margin-left: 6px; }
+.pdpick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto; grid-auto-flow: column; gap: 12px; margin: 12px 0 10px; }
+.pdpick input[type=date] { font-size: 16px; padding: 9px 10px; }
+.pdset { grid-template-columns: minmax(0, 420px) !important; }
 .nthrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .nthrow[hidden] { display: none; }
 #pd-upcoming table { min-width: 0; font-size: 12px; }
@@ -265,6 +272,7 @@ label.check input { width: auto; }
   .tabs .ts { display: inline; }
   .sgrid { grid-template-columns: 1fr; }
   .pdform, .pdextra { grid-template-columns: 1fr 1fr; }
+  .pdpick { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; }
   .payday th, .payday td { padding: 6px 4px; font-size: 13px; }
   .payday th { white-space: normal; }
   .pdset { grid-template-columns: 1fr; }
@@ -298,7 +306,7 @@ label.check input { width: auto; }
   <header>
     <div class="brand">
       <!-- Version: four decimals, start 0.1000, add 0.0001 to the last decimal on every update. -->
-      <h1>Real Rate <span class="ver num" title="Version">0.1020</span></h1>
+      <h1>Real Rate <span class="ver num" title="Version">0.1021</span></h1>
       <div class="by">Made by <a href="https://twitter.com/ToejahMM" target="_blank" rel="noopener noreferrer">@ToejahMM</a></div>
     </div>
     <span class="status" id="status" role="status">Loading…</span>
@@ -392,6 +400,21 @@ label.check input { width: auto; }
   </div>
 
   <div class="tabpanel" id="tab-payday" role="tabpanel" aria-labelledby="tb-payday" hidden>
+  <section class="panel payday pdwhenbox">
+    <details id="pd-when">
+      <summary id="pd-whensum">Cut-off and pay day</summary>
+      <div class="pdpick">
+        <label for="pd-cutdate">Your next cut-off<input type="date" id="pd-cutdate"></label>
+        <label for="pd-cutrep">Cut-off repeats<select id="pd-cutrep"></select></label>
+        <label for="pd-paydate">Pay day for that cut-off<input type="date" id="pd-paydate"></label>
+        <label for="pd-payrep">Pay day repeats<select id="pd-payrep"></select></label>
+      </div>
+      <label class="check" id="lab-weekend" for="pd-weekend"><input id="pd-weekend" type="checkbox"> If pay day lands on a weekend, it is paid the Friday before</label>
+      <div class="pdwarn" id="pd-pickwarn" hidden></div>
+      <div class="fine" id="pd-upcoming"></div>
+    </details>
+  </section>
+
   <section class="panel payday" id="pd-main" aria-label="Pay day">
     <div class="pdnav">
       <button type="button" id="pd-prev" aria-label="Previous pay period">&larr;</button>
@@ -438,33 +461,8 @@ label.check input { width: auto; }
 
   <section class="panel payday">
     <details id="pd-setup">
-      <summary>Pay schedule and rates</summary>
+      <summary>Your rates</summary>
       <div class="pdset">
-        <fieldset>
-          <legend>Pay schedule</legend>
-          <label for="pd-cutmode">Cut-off is
-            <select id="pd-cutmode"><option value="day">The same date (e.g. the 20th)</option><option value="weekday">The same day of the week (e.g. 2nd to last Friday)</option></select>
-          </label>
-          <label for="pd-cutoff" id="lab-cutoff">Cut-off date<input id="pd-cutoff" type="number" step="1" min="1" max="31" inputmode="numeric"></label>
-          <div class="nthrow" id="lab-cutnth" hidden>
-            <label for="pd-cutnth">Which one<select id="pd-cutnth"><option value="1">1st</option><option value="2">2nd</option><option value="3">3rd</option><option value="4">4th</option><option value="-1">Last</option><option value="-2">2nd to last</option><option value="-3">3rd to last</option></select></label>
-            <label for="pd-cutdow">Day<select id="pd-cutdow"><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label>
-          </div>
-          <label for="pd-paymode">Pay day is
-            <select id="pd-paymode"><option value="day">The same date (e.g. the 20th)</option><option value="weekday">The same day of the week (e.g. 2nd to last Friday)</option></select>
-          </label>
-          <label for="pd-payday" id="lab-payday">Pay date<input id="pd-payday" type="number" step="1" min="1" max="31" inputmode="numeric"></label>
-          <div class="nthrow" id="lab-paynth" hidden>
-            <label for="pd-paynth">Which one<select id="pd-paynth"><option value="1">1st</option><option value="2">2nd</option><option value="3">3rd</option><option value="4">4th</option><option value="-1">Last</option><option value="-2">2nd to last</option><option value="-3">3rd to last</option></select></label>
-            <label for="pd-paydow">Day<select id="pd-paydow"><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label>
-          </div>
-          <label for="pd-month">Paid in
-            <select id="pd-month"><option value="same">The same month as the cut-off</option><option value="next">The month after the cut-off</option></select>
-          </label>
-          <label class="check" for="pd-weekend"><input id="pd-weekend" type="checkbox"> If pay day is a weekend, paid the Friday before</label>
-          <p class="fine wide" style="margin:0">Each pay period runs from the day after one cut-off to the next cut-off. For example, a cut-off date of 20 means the 21st of one month to the 20th of the next (in shorter months the last day is used). A cut-off on the second Friday before the end of the month is "2nd to last" and "Friday".</p>
-          <div class="fine wide" id="pd-upcoming"></div>
-        </fieldset>
         <fieldset>
           <legend>Your rates</legend>
           <div id="pd-rates"></div>
@@ -1189,7 +1187,7 @@ label.check input { width: auto; }
   }
   /* ---------- Pay day ---------- */
   function payday() {
-    var s = state.settings, d = Object.assign({ cutoff: 20, payDay: 28, payMonth: "same", weekend: true, xshifts: 0, xhours: 12, xrate: "", cutMode: "day", cutNth: -2, cutDow: 5, payMode: "day", payNth: -1, payDow: 5, basis: "simple", shours: 48, srate: "", adj: {} }, s.payday || {});
+    var s = state.settings, d = Object.assign({ cutoff: 20, payDay: 28, payMonth: "same", weekend: true, xshifts: 0, xhours: 12, xrate: "", cutMode: "day", cutNth: -2, cutDow: 5, payMode: "day", payNth: -1, payDow: 5, basis: "simple", shours: 48, srate: "", adj: {}, cutDate: "", payDate: "" }, s.payday || {});
     if (!Array.isArray(d.rates) || !d.rates.length) d.rates = [{ name: "Contract", rate: 13.49 }, { name: "Class 2", rate: 17.13 }];
     d.rates = d.rates.map(function (r) { return { name: r.name, rate: r.rate }; });
     d.cutoff = Math.min(31, Math.max(1, Math.round(d.cutoff) || 20)); d.payDay = Math.min(31, Math.max(1, Math.round(d.payDay) || 28));
@@ -1198,6 +1196,7 @@ label.check input { width: auto; }
     if (NTHS.indexOf(d.cutNth) < 0) d.cutNth = -2; if (NTHS.indexOf(d.payNth) < 0) d.payNth = -1;
     if (!(d.cutDow >= 0 && d.cutDow <= 6)) d.cutDow = 5; if (!(d.payDow >= 0 && d.payDow <= 6)) d.payDow = 5;
     if (d.basis !== "logged") d.basis = "simple"; if (!(d.shours >= 0)) d.shours = 48;
+    if (!/^\d{4}-\d\d-\d\d$/.test(d.cutDate || "")) d.cutDate = ""; if (!/^\d{4}-\d\d-\d\d$/.test(d.payDate || "")) d.payDate = "";
     if (!d.adj || typeof d.adj !== "object" || Array.isArray(d.adj)) d.adj = {};
     if (d.payMonth !== "next") d.payMonth = "same"; d.weekend = d.weekend !== false;
     d.xshifts = Math.max(0, Math.round(d.xshifts) || 0); if (!(d.xhours >= 0)) d.xhours = 12;
@@ -1247,9 +1246,12 @@ label.check input { width: auto; }
   function usualRate(d) { return rateByName(d.srate) || d.rates[0]; }
   function periodAdj(d, per) { return Array.isArray(d.adj[per.end]) ? d.adj[per.end] : []; }
   function renderUpcoming() {
+    var dd = payday();
+    $("pd-whensum").innerHTML = whenSummary(dd);
+    if (!dd.cutDate && !state.whenOpened) { $("pd-when").open = true; state.whenOpened = true; }
     var up = "";
     for (var i = 0; i < 4; i++) { var q = payPeriod(i); up += '<tr><td>' + nice(q.start, true) + ' \u2013 ' + longDate(q.end) + '</td><td>' + longDate(q.pay) + '</td></tr>'; }
-    $("pd-upcoming").innerHTML = '<div style="margin:4px 0 4px;font-weight:600">Your next pay periods</div><div class="scroll"><table><thead><tr><th>Period (ends on cut-off)</th><th>Paid</th></tr></thead><tbody>' + up + '</tbody></table></div>';
+    $("pd-upcoming").innerHTML = '<div style="margin:4px 0 4px;font-weight:600">Check these against your payslips</div><div class="scroll"><table><thead><tr><th>Period (ends on cut-off)</th><th>Paid</th></tr></thead><tbody>' + up + '</tbody></table></div>';
   }
   function rateOptionsByName(sel) { return payday().rates.map(function (r) { return '<option value="' + esc(r.name) + '"' + (r.name === sel ? ' selected' : '') + '>' + esc(r.name) + ' (' + money(r.rate) + ')</option>'; }).join(""); }
   // The list of swaps and extras for the period on screen. Rebuilt only when rows are added or removed, or the period changes.
@@ -1339,21 +1341,71 @@ label.check input { width: auto; }
       '<div class="fine" style="margin-top:10px">' + (gbp ? 'Tax is estimated as if every month paid like this one (PAYE with tax code 1257L, 2026/27 rates for England, Wales and Northern Ireland). A month with more or fewer shifts than usual can be taxed a little differently on the real payslip, and it evens out over the tax year.' + penNote() + ' <a href="#salary" class="taxlink">How tax is worked out</a>.' : 'Tax is only estimated for GBP.') +
         (!live && d.xshifts > 0 ? ' Shifts not booked yet only count towards a period that has not reached its cut-off.' : '') +
         (hoursWorked > 0 && Math.abs(hoursWorked - hoursPaid) > 0.001 ? ' You worked ' + hrs(hoursWorked) + ' h for ' + hrs(hoursPaid) + ' h paid in logged shifts, a real rate of ' + money((worked + ahead) / hoursWorked) + '/h.' : '') + '</div>';
-    var up = "";
-    for (var i = 0; i < 4; i++) { var q = payPeriod(i); up += '<tr><td>' + nice(q.start, true) + ' \u2013 ' + longDate(q.end) + '</td><td>' + longDate(q.pay) + '</td></tr>'; }
-    $("pd-upcoming").innerHTML = '<div style="margin:4px 0 4px;font-weight:600">Your next pay periods</div><div class="scroll"><table><thead><tr><th>Period (ends on cut-off)</th><th>Paid</th></tr></thead><tbody>' + up + '</tbody></table></div>';
+    renderUpcoming();
     renderPsPreview();
   }
-  function scheduleVisibility(d) {
-    $("lab-cutoff").hidden = d.cutMode === "weekday"; $("lab-cutnth").hidden = d.cutMode !== "weekday";
-    $("lab-payday").hidden = d.payMode === "weekday"; $("lab-paynth").hidden = d.payMode !== "weekday";
+  var DOWL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  function ordinal(n) { var s2 = ["th", "st", "nd", "rd"], v = n % 100; return n + (s2[(v - 20) % 10] || s2[v] || s2[0]); }
+  function nthName(n) { return n === -1 ? "last" : n === -2 ? "2nd to last" : n === -3 ? "3rd to last" : ordinal(n); }
+  // The ways a picked date could repeat each month: same date, nth-to-last weekday, nth weekday.
+  function repeatChoices(dateStr) {
+    var d = parse(dateStr), day = d.getDate(), dow = d.getDay(), last = dim(d.getFullYear(), d.getMonth());
+    var fromEnd = Math.ceil((last - day + 1) / 7), fromStart = Math.ceil(day / 7), out = [];
+    if (fromEnd <= 3) out.push({ v: "wd:" + (-fromEnd) + ":" + dow, label: "The " + nthName(-fromEnd) + " " + DOWL[dow] + " of each month" });
+    out.push({ v: "day:" + day, label: "The " + ordinal(day) + " of each month" });
+    if (fromStart <= 4) out.push({ v: "wd:" + fromStart + ":" + dow, label: "The " + nthName(fromStart) + " " + DOWL[dow] + " of each month" });
+    return out;
   }
+  function ruleValue(mode, day, nth, dow) { return mode === "weekday" ? "wd:" + nth + ":" + dow : "day:" + day; }
+  function ruleText(mode, day, nth, dow) { return mode === "weekday" ? "the " + nthName(nth) + " " + DOWL[dow] : "the " + ordinal(day); }
+  function applyRule(d, which, v) {
+    var parts = v.split(":");
+    if (parts[0] === "wd") { d[which + "Mode"] = "weekday"; d[which + "Nth"] = +parts[1]; d[which + "Dow"] = +parts[2]; }
+    else { d[which + "Mode"] = "day"; if (which === "cut") d.cutoff = +parts[1]; else d.payDay = +parts[1]; }
+  }
+  function fillWhen(d) {
+    var per = payPeriod(0);
+    var cutDate = d.cutDate || per.end, payDate = d.payDate || per.pay;
+    $("pd-cutdate").value = cutDate; $("pd-paydate").value = payDate;
+    var cv = ruleValue(d.cutMode, d.cutoff, d.cutNth, d.cutDow), pv = ruleValue(d.payMode, d.payDay, d.payNth, d.payDow);
+    var cc = repeatChoices(cutDate), pc = repeatChoices(payDate);
+    $("pd-cutrep").innerHTML = cc.map(function (o) { return '<option value="' + o.v + '">' + o.label + '</option>'; }).join("");
+    $("pd-payrep").innerHTML = pc.map(function (o) { return '<option value="' + o.v + '">' + o.label + '</option>'; }).join("");
+    if (cc.some(function (o) { return o.v === cv; })) $("pd-cutrep").value = cv;
+    if (pc.some(function (o) { return o.v === pv; })) $("pd-payrep").value = pv;
+    $("pd-weekend").checked = d.weekend; $("lab-weekend").hidden = d.payMode === "weekday";
+  }
+  function whenSummary(d) {
+    return 'Cut-off <b>' + ruleText(d.cutMode, d.cutoff, d.cutNth, d.cutDow) + '</b> of the month, paid <b>' + ruleText(d.payMode, d.payDay, d.payNth, d.payDow) + '</b>' + (d.payMonth === "next" ? ' of the next month' : '') + '<span class="chg">Change</span>';
+  }
+  // A date was picked (or a repeat chosen): save the rule the dates imply.
+  function whenInput(ev) {
+    var d = payday(), cut = $("pd-cutdate").value, pay = $("pd-paydate").value, id = ev && ev.target && ev.target.id;
+    if (!cut || !pay) return;
+    if (id === "pd-cutdate" || id === "pd-paydate") {
+      // a new date: keep the same kind of repeat when it still fits, otherwise take the likeliest
+      var which = id === "pd-cutdate" ? "cut" : "pay", choices = repeatChoices(id === "pd-cutdate" ? cut : pay), kindWas = d[which + "Mode"], nthWas = d[which + "Nth"];
+      var pick = choices.filter(function (o) { return kindWas === "day" ? o.v.indexOf("day:") === 0 : (o.v.indexOf("wd:") === 0 && (+o.v.split(":")[1] < 0) === (nthWas < 0)); })[0];
+      if (which === "pay" && !d.payDate) pick = choices.filter(function (o) { return o.v.indexOf("day:") === 0; })[0];
+      if (which === "cut" && !d.cutDate) pick = choices[0];
+      applyRule(d, which, (pick || choices[0]).v);
+    } else {
+      applyRule(d, "cut", $("pd-cutrep").value); applyRule(d, "pay", $("pd-payrep").value);
+    }
+    d.cutDate = cut; d.payDate = pay;
+    var c = parse(cut), py = parse(pay), months = (py.getFullYear() - c.getFullYear()) * 12 + py.getMonth() - c.getMonth();
+    d.payMonth = months >= 1 ? "next" : "same";
+    d.weekend = $("pd-weekend").checked;
+    var warn = pay < cut ? "The pay day should be on or after the cut-off." : months > 1 ? "The pay day is more than a month after the cut-off. Pick the pay day for that cut-off." : "";
+    $("pd-pickwarn").hidden = !warn; $("pd-pickwarn").textContent = warn;
+    state.payOffset = 0;
+    savePayday(d); fillWhen(d); fillAdj(); renderPayday();
+  }
+  function scheduleVisibility(d) { $("lab-weekend").hidden = d.payMode === "weekday"; }
   function fillPayday() {
     var a = document.activeElement, d = payday();
     if (!(a && a.id && a.id.indexOf("pd-") === 0)) {
-      $("pd-cutoff").value = d.cutoff; $("pd-payday").value = d.payDay; $("pd-month").value = d.payMonth; $("pd-weekend").checked = d.weekend;
-      $("pd-cutmode").value = d.cutMode; $("pd-cutnth").value = String(d.cutNth); $("pd-cutdow").value = String(d.cutDow);
-      $("pd-paymode").value = d.payMode; $("pd-paynth").value = String(d.payNth); $("pd-paydow").value = String(d.payDow);
+      fillWhen(d);
       $("pd-xshifts").value = d.xshifts; $("pd-xhours").value = d.xhours;
       var xi = 0; d.rates.forEach(function (r, i) { if (r.name === d.xrate) xi = i; });
       fillRateType("pd-xrate", null, false); $("pd-xrate").value = String(xi);
@@ -1381,12 +1433,7 @@ label.check input { width: auto; }
     }
   }
   function paydayInput() {
-    var d = payday(), cut = num($("pd-cutoff").value), pdy = num($("pd-payday").value), xs = num($("pd-xshifts").value), xh = num($("pd-xhours").value);
-    d.cutoff = cut >= 1 ? Math.min(31, Math.round(cut)) : d.cutoff; d.payDay = pdy >= 1 ? Math.min(31, Math.round(pdy)) : d.payDay;
-    d.cutMode = $("pd-cutmode").value === "weekday" ? "weekday" : "day"; d.cutNth = +$("pd-cutnth").value; d.cutDow = +$("pd-cutdow").value;
-    d.payMode = $("pd-paymode").value === "weekday" ? "weekday" : "day"; d.payNth = +$("pd-paynth").value; d.payDow = +$("pd-paydow").value;
-    scheduleVisibility(d);
-    d.payMonth = $("pd-month").value === "next" ? "next" : "same"; d.weekend = $("pd-weekend").checked;
+    var d = payday(), xs = num($("pd-xshifts").value), xh = num($("pd-xhours").value);
     d.xshifts = xs >= 0 ? Math.round(xs) : 0; d.xhours = xh >= 0 ? xh : 0;
     var xr = d.rates[+$("pd-xrate").value]; d.xrate = xr ? xr.name : "";
     savePayday(d); renderPayday();
@@ -1570,7 +1617,7 @@ label.check input { width: auto; }
     "q-shifts": [0, 7, 1, 1], "q-paid": [0, 24, 0.25, 0.25], "q-worked": [0, 24, 0.25, 0.25], "q-rate": [0, 50, 0.01, 0.01], "q-mult": [1, 3, 0.05, 0.05],
     "s-hours": [0, 80, 0.25, 0.25], "s-rate": [0, 50, 0.01, 0.01], "s-weeks": [1, 52, 1, 1], "s-othours": [0, 24, 0.25, 0.25], "s-otmult": [1, 3, 0.05, 0.05],
     "pn-pct": [0, 20, 0.5, 0.5], "pn-emp": [0, 20, 0.5, 0.5],
-    "pd-shours": [0, 80, 0.25, 0.25], "pd-cutoff": [1, 31, 1, 1], "pd-payday": [1, 31, 1, 1], "pd-xshifts": [0, 20, 1, 1], "pd-xhours": [0, 24, 0.25, 0.25],
+    "pd-shours": [0, 80, 0.25, 0.25], "pd-xshifts": [0, 20, 1, 1], "pd-xhours": [0, 24, 0.25, 0.25],
     "ps-paid": [0, 24, 0.25, 0.25], "ps-worked": [0, 24, 0.25, 0.25], "ps-mult": [1, 3, 0.05, 0.05],
     "fu-mpg": [1, 80, 0.1, 0.1], "fu-dist": [0, 600, 1, 1], "fu-shifts": [0, 7, 1, 1], "fu-price": [100, 250, 0.1, 0.1], "fu-step": [0.5, 10, 0.5, 0.5], "fu-pstep": [0.5, 20, 0.5, 0.5]
   };
@@ -1758,8 +1805,9 @@ label.check input { width: auto; }
       var i = ev.target.getAttribute && ev.target.getAttribute("data-adel"); if (i == null) return;
       editAdj(function (list) { list.splice(+i, 1); }); fillAdj(); renderPayday();
     });
-    ["pd-cutoff", "pd-payday", "pd-xshifts", "pd-xhours"].forEach(function (id) { $(id).addEventListener("input", paydayInput); });
-    ["pd-month", "pd-weekend", "pd-xrate", "pd-cutmode", "pd-cutnth", "pd-cutdow", "pd-paymode", "pd-paynth", "pd-paydow"].forEach(function (id) { $(id).addEventListener("change", paydayInput); });
+    ["pd-xshifts", "pd-xhours"].forEach(function (id) { $(id).addEventListener("input", paydayInput); });
+    $("pd-xrate").addEventListener("change", paydayInput);
+    ["pd-cutdate", "pd-paydate", "pd-cutrep", "pd-payrep", "pd-weekend"].forEach(function (id) { $(id).addEventListener("change", whenInput); });
     $("pd-rates").addEventListener("input", ratesInput);
     $("pd-rates").addEventListener("click", function (ev) {
       var i = ev.target.getAttribute && ev.target.getAttribute("data-rdel"); if (i == null) return;
@@ -1873,6 +1921,7 @@ label.check input { width: auto; }
           var pdk = nums(src.payday, ["cutoff", "payDay", "xshifts", "xhours"]) || {};
           pdk.payMonth = src.payday.payMonth === "next" ? "next" : "same"; pdk.weekend = src.payday.weekend !== false;
           pdk.basis = src.payday.basis === "logged" ? "logged" : "simple";
+          ["cutDate", "payDate"].forEach(function (k) { if (typeof src.payday[k] === "string" && /^\d{4}-\d\d-\d\d$/.test(src.payday[k])) pdk[k] = src.payday[k]; });
           if (typeof src.payday.shours === "number" && src.payday.shours >= 0) pdk.shours = src.payday.shours;
           if (typeof src.payday.srate === "string") pdk.srate = src.payday.srate.slice(0, 40);
           if (src.payday.adj && typeof src.payday.adj === "object") {

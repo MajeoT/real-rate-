@@ -18,11 +18,14 @@ const near = (l, shown, exp, tol = 0.011) => { const v = typeof shown === 'numbe
     await p.clock.setFixedTime(new Date('2026-12-11T10:00:00'));
     await p.goto(URL); return p;
   }
+  async function openWhen(p) { await p.click('[data-tabbtn=payday]'); if (!(await p.isVisible('#pd-cutdate'))) await p.click('#pd-when summary'); }
+  async function setCut(p, date, rep) { await openWhen(p); await p.fill('#pd-cutdate', date); await p.dispatchEvent('#pd-cutdate', 'change'); if (rep) await p.selectOption('#pd-cutrep', rep); }
+  async function setPay(p, date, rep) { await openWhen(p); await p.fill('#pd-paydate', date); await p.dispatchEvent('#pd-paydate', 'change'); if (rep) await p.selectOption('#pd-payrep', rep); }
   async function setSchedule(p, cutoff, payDay, month, weekend) {
-    await p.click('[data-tabbtn=payday]');
-    if (!(await p.isVisible('#pd-cutoff'))) await p.click('#pd-setup summary');
-    await p.fill('#pd-cutoff', String(cutoff)); await p.fill('#pd-payday', String(payDay));
-    await p.selectOption('#pd-month', month); if ((await p.isChecked('#pd-weekend')) !== weekend) await p.click('#pd-weekend');
+    const pad = n => String(n).padStart(2, '0');
+    await setCut(p, '2026-12-' + pad(cutoff), 'day:' + cutoff);
+    await setPay(p, (month === 'same' ? '2026-12-' : '2027-01-') + pad(payDay), 'day:' + payDay);
+    if (await p.isVisible('#pd-weekend') && (await p.isChecked('#pd-weekend')) !== weekend) await p.click('#pd-weekend');
   }
   async function addShift(p, date, typeIdx, paid, worked, mult) {
     await p.fill('#ps-date', date); await p.selectOption('#ps-type', String(typeIdx)); await p.fill('#ps-paid', String(paid)); await p.fill('#ps-worked', String(worked)); await p.fill('#ps-mult', String(mult)); await p.click('#ps-save');
@@ -33,20 +36,32 @@ const near = (l, shown, exp, tol = 0.011) => { const v = typeof shown === 'numbe
   let p = await fresh();
   await p.click('[data-tabbtn=payday]');
   eq('default rates', await p.$$eval('#ps-type option', o => o.map(x => x.textContent)), ['Contract (£13.49)', 'Class 2 (£17.13)']);
+  // picking dates works out how they repeat
+  await setCut(p, '2026-12-18');
+  eq('picking Fri 18 Dec guesses 2nd to last Friday', await p.inputValue('#pd-cutrep'), 'wd:-2:5');
+  eq('repeat label', await p.$eval('#pd-cutrep', s => s.options[s.selectedIndex].text), 'The 2nd to last Friday of each month');
+  await setPay(p, '2026-12-28');
+  eq('picking Mon 28 Dec guesses the 28th', await p.inputValue('#pd-payrep'), 'day:28');
+  eq('summary line', (await p.textContent('#pd-whensum')).replace('Change', ''), 'Cut-off the 2nd to last Friday of the month, paid the 28th');
+  eq('period from picked dates', await p.textContent('#pd-period'), '21 Nov – 18 Dec 2026');
+  await setPay(p, '2026-12-10');
+  eq('warns when pay day is before the cut-off', await p.isVisible('#pd-pickwarn'), true);
+  await setPay(p, '2026-12-28');
+  eq('warning clears', await p.isHidden('#pd-pickwarn'), true);
   await setSchedule(p, 20, 28, 'same', true);
   eq('period with cut-off 20', await p.textContent('#pd-period'), '21 Nov – 20 Dec 2026');
   eq('paid Mon 28 Dec, 17 days away', /Paid Mon 28 Dec 2026 \(in 17 days\)/.test(await head(p)), true);
-  await p.fill('#pd-payday', '26');
+  await setPay(p, '2026-12-26');
   eq('Saturday pay day moves to Friday', /Paid Fri 25 Dec 2026 \(in 14 days\)\s*moved to the Friday before/.test(await head(p)), true);
   await p.click('#pd-weekend');
   eq('without the weekend rule it stays Saturday', /Paid Sat 26 Dec 2026/.test(await head(p)), true);
   await p.click('#pd-weekend');
-  await p.selectOption('#pd-month', 'next'); await p.fill('#pd-payday', '5');
+  await setPay(p, '2027-01-05');
   eq('paid the month after', /Paid Tue 5 Jan 2027/.test(await head(p)), true);
   await p.click('#pd-prev'); eq('previous period', await p.textContent('#pd-period'), '21 Oct – 20 Nov 2026');
   await p.click('#pd-next'); await p.click('#pd-next'); eq('next period crosses the year', await p.textContent('#pd-period'), '21 Dec 2026 – 20 Jan 2027');
   await p.click('#pd-now');
-  await p.fill('#pd-cutoff', '31'); eq('cut-off 31 = calendar month', await p.textContent('#pd-period'), '1 Dec – 31 Dec 2026');
+  await setCut(p, '2026-12-31', 'day:31'); eq('cut-off 31 = calendar month', await p.textContent('#pd-period'), '1 Dec – 31 Dec 2026');
   await p.click('#pd-next'); await p.click('#pd-next'); eq('short month uses its last day', await p.textContent('#pd-period'), '1 Feb – 28 Feb 2027');
   await p.click('#pd-now');
 
@@ -103,6 +118,7 @@ const near = (l, shown, exp, tol = 0.011) => { const v = typeof shown === 'numbe
 
   // ---------- 5. editing rates leaves logged shifts alone ----------
   await p.click('[data-tabbtn=payday]');
+  if (!(await p.isVisible('#pd-rates [data-rval="1"]'))) await p.click('#pd-setup summary');
   await p.fill('#pd-rates [data-rval="1"]', '17.5');
   eq('logged Class 2 shift keeps £17.13', await p.evaluate(() => JSON.parse(localStorage.getItem('realrate:v1')).entries['2026-12-09'].rate), 17.13);
   eq('pickers show the new rate', await p.$$eval('#ps-type option', o => o[1].textContent), 'Class 2 (£17.50)');
@@ -112,7 +128,7 @@ const near = (l, shown, exp, tol = 0.011) => { const v = typeof shown === 'numbe
 
   // ---------- 6. saved and restored ----------
   await p.reload(); await p.click('[data-tabbtn=payday]');
-  eq('schedule saved', [await p.inputValue('#pd-cutoff'), await p.inputValue('#pd-payday'), await p.inputValue('#pd-xshifts')], ['20', '28', '3']);
+  eq('schedule saved', [await p.inputValue('#pd-cutrep'), await p.inputValue('#pd-payrep'), await p.inputValue('#pd-xshifts')], ['day:20', 'day:28', '3']);
   await p.click('[data-tabbtn=log]'); await p.click('text=Backup and restore'); await p.click('#b-show');
   const backup = await p.inputValue('#b-text');
   await p.evaluate(() => localStorage.clear()); await p.reload();
@@ -126,9 +142,8 @@ const near = (l, shown, exp, tol = 0.011) => { const v = typeof shown === 'numbe
   {
     const q = await fresh();
     await setSchedule(q, 20, 28, 'same', true);
-    await q.selectOption('#pd-cutmode', 'weekday'); await q.selectOption('#pd-cutnth', '-2'); await q.selectOption('#pd-cutdow', '5');
-    await q.selectOption('#pd-paymode', 'weekday'); await q.selectOption('#pd-paynth', '-1'); await q.selectOption('#pd-paydow', '5');
-    eq('date box hidden in weekday mode', await q.isHidden('#lab-cutoff'), true);
+    await setCut(q, '2026-12-18', 'wd:-2:5'); await setPay(q, '2026-12-25', 'wd:-1:5');
+    eq('weekend option hidden for a weekday pay day', await q.isHidden('#lab-weekend'), true);
     // independent reference: Fridays of each month, counted back from the end
     const fridays = (y, m) => { const out = []; for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) if (new Date(y, m, d).getDay() === 5) out.push(d); return out; };
     const secondLastFri = (y, m) => { const f = fridays(y, m); return new Date(y, m, f[f.length - 2]); };
@@ -156,11 +171,11 @@ const near = (l, shown, exp, tol = 0.011) => { const v = typeof shown === 'numbe
     eq('April 2027 (month ends on a Friday)', await q.textContent('#pd-period'), '20 Mar – 23 Apr 2027');
     await q.click('#pd-now');
     // first-of-month style rule, paid the month after
-    await q.selectOption('#pd-paymode', 'weekday'); await q.selectOption('#pd-paynth', '1'); await q.selectOption('#pd-paydow', '1'); await q.selectOption('#pd-month', 'next');
+    await setPay(q, '2027-01-04', 'wd:1:1');
     eq('paid 1st Monday of the next month', /Paid Mon 4 Jan 2027/.test(await head(q)), true);
     eq('upcoming list shows 4 periods', await q.$$eval('#pd-upcoming tbody tr', r => r.length), 4);
     await q.waitForTimeout(800); await q.reload(); await q.click('[data-tabbtn=payday]');
-    eq('weekday rule saved', [await q.inputValue('#pd-cutmode'), await q.inputValue('#pd-cutnth'), await q.inputValue('#pd-cutdow')], ['weekday', '-2', '5']);
+    eq('weekday rule saved', [await q.inputValue('#pd-cutdate'), await q.inputValue('#pd-cutrep')], ['2026-12-18', 'wd:-2:5']);
     eq('period after reload', await q.textContent('#pd-period'), '21 Nov – 18 Dec 2026');
     await q.context().close();
   }
@@ -169,7 +184,7 @@ const near = (l, shown, exp, tol = 0.011) => { const v = typeof shown === 'numbe
   {
     const q = await fresh();
     await setSchedule(q, 20, 28, 'same', true);
-    await q.selectOption('#pd-cutmode', 'weekday'); await q.selectOption('#pd-cutnth', '-2'); await q.selectOption('#pd-cutdow', '5');
+    await setCut(q, '2026-12-18', 'wd:-2:5');
     eq('usual week is the default method', await q.getAttribute('#pd-basis [data-basis=simple]', 'aria-pressed'), 'true');
     eq('not-booked box hidden in usual-week mode', await q.isHidden('#pd-xbox'), true);
     await q.fill('#pd-shours', '48'); await q.dispatchEvent('#pd-shours', 'input');
