@@ -1,0 +1,1745 @@
+<title>Real Rate</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column. Summary (real rate) first, period picker, chart, entry form, day log. Timesheet feel: mono figures, ruled rows. */
+:root {
+  --bg: #eef1f3;
+  --surface: #ffffff;
+  --fg: #16212a;
+  --muted: #5d6c78;
+  --line: #d5dce1;
+  --accent: #0b6e66;
+  --accent-fg: #ffffff;
+  --accent-soft: #d9efec;
+  --gain: #1a7f45;
+  --loss: #b4441c;
+  --bar: #8fc7c0;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-num: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1619; --surface: #172126; --fg: #e5ecef; --muted: #8fa1ab; --line: #2a3841;
+    --accent: #4fc1b6; --accent-fg: #06201d; --accent-soft: #17372f; --gain: #5fcf8d; --loss: #f09a72; --bar: #2d6a64;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1619; --surface: #172126; --fg: #e5ecef; --muted: #8fa1ab; --line: #2a3841;
+  --accent: #4fc1b6; --accent-fg: #06201d; --accent-soft: #17372f; --gain: #5fcf8d; --loss: #f09a72; --bar: #2d6a64;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+h1 { font-size: 22px; margin: 0; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 12px; margin: 0 0 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.status { font-size: 12px; color: var(--muted); }
+.brand { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ver { font-size: 12px; font-weight: 500; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 3px; letter-spacing: 0; }
+.by { font-size: 12px; color: var(--muted); }
+.by a { color: var(--accent); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px; min-width: 0; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+/* period picker */
+.picker { display: flex; flex-direction: column; gap: 12px; }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.seg button { flex: 1 1 auto; }
+.taxseg { max-width: 320px; }
+button, input, select { font: inherit; color: inherit; }
+button {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 7px 12px; cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 500; }
+button.quiet { border-color: transparent; background: transparent; color: var(--muted); padding: 4px 8px; }
+button.quiet:hover { color: var(--fg); border-color: var(--line); }
+button.danger { color: var(--loss); }
+.nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nav .label { flex: 1 1 160px; text-align: center; font-weight: 500; min-width: 0; }
+.custom { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; flex: 1 1 260px; }
+
+input, select {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 7px 9px; width: 100%; min-width: 0;
+}
+label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; }
+
+/* summary */
+.hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: center; }
+.big { font-size: clamp(38px, 9vw, 58px); font-weight: 600; line-height: 1.05; color: var(--accent); letter-spacing: -0.02em; }
+.big small { font-size: 0.35em; color: var(--muted); font-weight: 400; letter-spacing: 0; }
+.cap { color: var(--muted); font-size: 13px; margin-top: 6px; }
+.delta { display: inline-block; margin-top: 8px; padding: 2px 8px; border-radius: 4px; font-size: 13px; font-family: var(--font-num); background: var(--accent-soft); }
+.delta.neg { color: var(--loss); }
+.delta.pos { color: var(--gain); }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-top: 1px solid var(--line); }
+.stat { padding: 10px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.stat:nth-child(odd) { padding-right: 12px; }
+.stat:nth-child(even) { padding-left: 12px; border-left: 1px solid var(--line); }
+.stat .k { font-size: 12px; color: var(--muted); }
+.stat .v { font-size: 18px; font-weight: 500; }
+.explain { margin-top: 14px; font-size: 13px; color: var(--muted); }
+.explain b { color: var(--fg); font-weight: 500; }
+.empty { color: var(--muted); }
+.empty .ex { margin-top: 10px; padding: 10px 12px; background: var(--bg); border-radius: 5px; font-size: 13px; }
+
+/* chart */
+.chart { display: flex; align-items: flex-end; gap: 6px; height: 150px; position: relative; padding-top: 8px; overflow-x: auto; }
+.col { flex: 1 0 22px; max-width: 64px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
+.col .bar { width: 100%; background: var(--bar); border-radius: 3px 3px 0 0; min-height: 2px; }
+.col.below .bar { background: var(--loss); opacity: 0.75; }
+.col .tick { font-size: 10px; color: var(--muted); white-space: nowrap; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 10px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--bar); vertical-align: -1px; }
+.legend i.l { background: var(--loss); }
+.legend i.n { background: none; border-top: 2px dashed var(--fg); height: 0; width: 14px; border-radius: 0; vertical-align: 3px; }
+.chartbox { position: relative; }
+.nomline { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--fg); opacity: 0.55; pointer-events: none; }
+
+/* form */
+.form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.form-actions { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.preview { color: var(--muted); font-size: 13px; margin-left: auto; }
+details summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.defaults { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+
+/* table */
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 700px; }
+th { text-align: right; font-weight: 500; font-size: 12px; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { text-align: right; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+td:last-child, th:last-child { padding-right: 0; }
+td.act { text-align: right; }
+tr.editing td { background: var(--accent-soft); }
+.pos { color: var(--gain); } .neg { color: var(--loss); }
+
+.tax { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
+.tax h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.tax table { min-width: 640px; font-size: 14px; }
+.tax th.grp { text-align: center; }
+.tax .sep { border-left: 1px solid var(--line); }
+.tax .realc { color: var(--accent); font-weight: 500; }
+.tax td:first-child, .tax th:first-child { padding-left: 0; }
+.tax tr.total td { font-weight: 600; border-bottom: 0; }
+.tax .fine { margin-top: 10px; font-size: 12px; color: var(--muted); }
+.loghead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.loghead h2 { margin: 0; }
+.whatif { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; padding: 12px; background: var(--accent-soft); border-radius: 5px; margin-bottom: 12px; }
+.whatif label { flex: 0 1 180px; }
+.whatif .fine { flex: 1 1 220px; font-size: 12px; color: var(--muted); }
+.pgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 12px 0 16px; }
+.pgrid fieldset { border: 1px solid var(--line); border-radius: 5px; padding: 12px; margin: 0; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; }
+.pgrid legend { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; padding: 0 6px; }
+.pgrid .wide { grid-column: 1 / -1; }
+.plan table { min-width: 560px; }
+.plan .fine { margin-top: 10px; font-size: 12px; color: var(--muted); }
+.plan .explain { margin-top: 12px; }
+.plan .note { background: var(--accent-soft); border-radius: 5px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+.plan .note button { margin-top: 8px; }
+.plan tr.sub td { color: var(--muted); }
+.fgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 12px 0 4px; align-items: end; }
+.fuel table { min-width: 480px; }
+.fuel .fsteps { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 14px; }
+.fuel h3 { margin: 0 0 10px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.fuel #fuelSteps, .fuel #fuelPrices { margin-top: 12px; }
+.fuel tr.cur td { background: var(--accent-soft); font-weight: 600; }
+.fuel .explain { margin-top: 12px; }
+.fuel .sep { border-left: 1px solid var(--line); }
+.fuel .fine { margin-top: 10px; font-size: 12px; color: var(--muted); }
+.tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; gap: 4px; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 2px 10px rgb(0 0 0 / 0.07); }
+.tabs button { flex: 1 1 0; min-width: 0; border: 0; background: transparent; padding: 9px 4px; font-weight: 500; color: var(--muted); border-radius: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabs button:hover { color: var(--fg); }
+.tabs button.on { background: var(--accent); color: var(--accent-fg); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.tabpanel { display: flex; flex-direction: column; gap: 16px; }
+.qgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0 16px; align-items: end; }
+.qhead { display: flex; gap: 12px 28px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; }
+.qhead .big small { font-size: 0.32em; }
+.quick table { min-width: 560px; }
+.sgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 12px 0 16px; }
+.sgrid fieldset { border: 1px solid var(--line); border-radius: 5px; padding: 12px; margin: 0; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; }
+.sgrid legend { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; padding: 0 6px; }
+.sgrid .wide { grid-column: 1 / -1; }
+.sgrid .pen { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sgrid .fine { font-size: 12px; color: var(--muted); }
+.salary h3 { margin: 18px 0 8px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.salary .ot table { min-width: 760px; font-size: 13px; }
+.salary .ot th, .salary .ot td { padding: 7px 6px; }
+.salary .ot thead th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
+.salary .ot td:first-child, .salary .ot th:first-child { padding-left: 0; }
+.salary th.grp { text-align: center; }
+.salary .ot .sep { border-left: 1px solid var(--line); }
+.salary tr.cur td { background: var(--accent-soft); font-weight: 600; }
+.tabs .ts { display: none; }
+.pdnav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.pdlabel { flex: 1 1 200px; text-align: center; min-width: 0; }
+.pdlabel .num { font-weight: 500; }
+.pdhead { display: flex; gap: 12px 32px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
+.pdhead .big small { font-size: 0.32em; }
+.pdwhen { font-size: 14px; color: var(--muted); }
+.pdwhen b { color: var(--fg); font-weight: 500; }
+.payday h3 { margin: 18px 0 8px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.payday table { min-width: 520px; }
+.payday tr.total td { font-weight: 600; border-bottom: 0; }
+.payday tr.sub td { color: var(--muted); }
+.payday tr.ahead td { color: var(--muted); }
+.payday .fine { font-size: 12px; color: var(--muted); }
+.pdextra, .pdset fieldset { border: 1px solid var(--line); border-radius: 5px; padding: 12px; margin: 14px 0 0; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.pdextra legend, .pdset legend { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; padding: 0 6px; }
+.pdset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.pdset fieldset { grid-template-columns: 1fr; align-content: start; }
+.pdset .wide { grid-column: 1 / -1; }
+label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; color: var(--fg); }
+label.check input { width: auto; }
+.pdform { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.raterow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+.raterow input { padding: 6px 8px; }
+.ratetag { display: block; font-size: 11px; color: var(--muted); font-family: var(--font-body); }
+.numctl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; align-items: center; }
+.numctl[hidden] { display: none; }
+.numctl .nudge { width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 1; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 5px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.numctl .nudge:hover { border-color: var(--accent); color: var(--accent); }
+.numctl .nudge:active { background: var(--accent-soft); }
+.numctl input[type=number] { text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.numctl input[type=number]::-webkit-inner-spin-button, .numctl input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.numctl input[type=range] { grid-column: 1 / -1; width: 100%; height: 22px; margin: 0; padding: 0; border: 0; background: transparent; accent-color: var(--accent); cursor: pointer; }
+@media (pointer: coarse) { .numctl .nudge { width: 40px; height: 40px; } .numctl input[type=range] { height: 28px; } }
+.taxinfo { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
+.taxinfo summary { font-size: 14px; font-weight: 600; color: var(--accent); }
+.taxinfo .taxview { max-width: 340px; margin: 12px 0; }
+.taxinfo h4 { margin: 18px 0 6px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.taxinfo table { min-width: 520px; font-size: 13px; }
+.taxinfo td.band { white-space: normal; }
+.taxinfo tr.zero td { color: var(--muted); }
+.taxinfo tr.total td { font-weight: 600; border-bottom: 0; }
+.taxinfo .lead { background: var(--accent-soft); border-radius: 5px; padding: 10px 12px; font-size: 14px; display: grid; gap: 6px; }
+.taxinfo .lead b { font-family: var(--font-num); }
+.taxinfo ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); max-width: 72ch; }
+.taxinfo li { margin: 6px 0; }
+.taxinfo li b { color: var(--fg); font-weight: 500; }
+.chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 10px; font-size: 11px; font-family: var(--font-body); font-weight: 600; background: var(--accent-soft); color: var(--loss); white-space: nowrap; vertical-align: 1px; }
+.quick .sep { border-left: 1px solid var(--line); }
+.quick .realc { color: var(--accent); font-weight: 500; }
+.quick tr.total td { font-weight: 600; border-bottom: 0; }
+.quick .explain { margin-top: 12px; }
+.quick .fine { margin-top: 10px; font-size: 12px; color: var(--muted); }
+.stepper { display: inline-flex; align-items: center; gap: 4px; }
+.stepper .arrows { display: inline-flex; flex-direction: column; }
+.stepper .arrows button { padding: 0 5px; font-size: 9px; line-height: 13px; border-radius: 3px; color: var(--muted); }
+.stepper .arrows button:hover { color: var(--accent); }
+@media (max-width: 640px) {
+  .fgrid { grid-template-columns: 1fr 1fr; }
+  .qgrid { grid-template-columns: 1fr 1fr; }
+  .tabs { gap: 2px; padding: 4px; }
+  .tabs button { font-size: 13px; padding: 9px 2px; }
+  .tabs .tl { display: none; }
+  .tabs .ts { display: inline; }
+  .sgrid { grid-template-columns: 1fr; }
+  .pdform, .pdextra { grid-template-columns: 1fr 1fr; }
+  .pdset { grid-template-columns: 1fr; }
+  .sgrid .pen { grid-template-columns: 1fr 1fr; }
+  .pgrid { grid-template-columns: 1fr; }
+  .hero { grid-template-columns: 1fr; }
+  .form { grid-template-columns: 1fr 1fr; }
+  .defaults { grid-template-columns: 1fr 1fr; }
+  .preview { margin-left: 0; width: 100%; }
+}
+@media (max-width: 640px) {
+  #log table { min-width: 0 !important; }
+  #log thead { display: none; }
+  #log tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  #log tr.editing { background: var(--accent-soft); }
+  #log tr.editing td { background: none; }
+  #log td { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 0; border: 0; white-space: normal; }
+  #log td::before { content: attr(data-label); font-family: var(--font-body); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  #log td.dt { grid-column: 1 / -1; font-weight: 600; }
+  #log td.act { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  #log td.dt::before, #log td.act::before { content: none; }
+  #log td.act button { padding: 8px 12px; border-color: var(--line); }
+  .stepper { gap: 8px; }
+  .stepper .arrows { flex-direction: row; gap: 6px; }
+  .stepper .arrows button { min-width: 44px; min-height: 40px; font-size: 13px; line-height: 1; border-color: var(--line); }
+}
+@media (prefers-reduced-motion: no-preference) { .col .bar { transition: height .2s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <!-- Version: four decimals, start 0.1000, add 0.0001 to the last decimal on every update. -->
+      <h1>Real Rate <span class="ver num" title="Version">0.1016</span></h1>
+      <div class="by">Made by <a href="https://twitter.com/ToejahMM" target="_blank" rel="noopener noreferrer">@ToejahMM</a></div>
+    </div>
+    <span class="status" id="status" role="status">Loading…</span>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button type="button" role="tab" id="tb-log" data-tabbtn="log" aria-controls="tab-log"><span class="tl">Log days</span><span class="ts">Log</span></button>
+    <button type="button" role="tab" id="tb-payday" data-tabbtn="payday" aria-controls="tab-payday"><span class="tl">Pay day</span><span class="ts">Pay</span></button>
+    <button type="button" role="tab" id="tb-week" data-tabbtn="week" aria-controls="tab-week"><span class="tl">Quick week</span><span class="ts">Week</span></button>
+    <button type="button" role="tab" id="tb-salary" data-tabbtn="salary" aria-controls="tab-salary"><span class="tl">Salary</span><span class="ts">Salary</span></button>
+    <button type="button" role="tab" id="tb-planner" data-tabbtn="planner" aria-controls="tab-planner"><span class="tl">Planner</span><span class="ts">Planner</span></button>
+    <button type="button" role="tab" id="tb-fuel" data-tabbtn="fuel" aria-controls="tab-fuel"><span class="tl">Fuel</span><span class="ts">Fuel</span></button>
+  </nav>
+
+  <div class="tabpanel" id="tab-log" role="tabpanel" aria-labelledby="tb-log">
+  <section class="panel picker" aria-label="Time period">
+    <div class="seg" id="modes"></div>
+    <div class="nav">
+      <button id="prev" aria-label="Previous period">&larr;</button>
+      <div class="label" id="plabel"></div>
+      <div class="custom" id="custom" hidden>
+        <input type="date" id="from" aria-label="From date" style="width:auto">
+        <span>to</span>
+        <input type="date" id="to" aria-label="To date" style="width:auto">
+      </div>
+      <button id="next" aria-label="Next period">&rarr;</button>
+      <button id="today" class="quiet">Today</button>
+    </div>
+    <div class="seg taxseg" id="taxmode" role="group" aria-label="Before or after tax"></div>
+  </section>
+
+  <section class="panel" id="summary" aria-live="polite"></section>
+
+  <section class="panel" id="chartPanel">
+    <h2 id="chartTitle">Real rate over time</h2>
+    <div id="chartBody"></div>
+  </section>
+
+  <section class="panel">
+    <h2 id="formTitle">Log a day</h2>
+    <form class="form" id="form">
+      <label for="f-date">Date<input id="f-date" type="date" required></label>
+      <label for="f-worked">Hours worked<input id="f-worked" type="number" step="0.25" min="0" max="24" inputmode="decimal" required></label>
+      <label for="f-paid">Hours paid<input id="f-paid" type="number" step="0.25" min="0" max="24" inputmode="decimal" required></label>
+      <label for="f-ratetype">Rate type<select id="f-ratetype"></select></label>
+      <label for="f-rate">Hourly rate<input id="f-rate" type="number" step="0.01" min="0" inputmode="decimal" required></label>
+      <label for="f-mult">Pay multiplier<select id="f-mult"></select><input id="f-mult-x" type="number" step="0.05" min="0.1" max="10" inputmode="decimal" placeholder="e.g. 2" aria-label="Custom pay multiplier" hidden></label>
+      <div class="form-actions">
+        <button class="primary" type="submit" id="save">Save day</button>
+        <button type="button" id="cancel" hidden>Cancel edit</button>
+        <span class="preview num" id="preview"></span>
+      </div>
+    </form>
+    <details style="margin-top:14px">
+      <summary>Defaults for new days</summary>
+      <div class="defaults">
+        <label for="d-rate">Usual hourly rate<input id="d-rate" type="number" step="0.01" min="0" inputmode="decimal"></label>
+        <label for="d-paid">Usual paid hours<input id="d-paid" type="number" step="0.25" min="0" max="24" inputmode="decimal"></label>
+        <label for="d-cur">Currency
+          <select id="d-cur">
+            <option value="GBP">GBP £</option><option value="USD">USD $</option><option value="EUR">EUR €</option>
+            <option value="CAD">CAD $</option><option value="AUD">AUD $</option><option value="NZD">NZD $</option>
+          </select>
+        </label>
+        <label for="d-hpw">Hours paid per week<input id="d-hpw" type="number" step="0.25" min="1" max="168" inputmode="decimal"></label>
+        <label for="d-weeks">Weeks worked per year<input id="d-weeks" type="number" step="1" min="1" max="52" inputmode="numeric"></label>
+        <label for="d-type">Pay type
+          <select id="d-type"><option value="employed">Employed (PAYE)</option><option value="self">Self-employed</option></select>
+        </label>
+        <label for="d-ot">Overtime multiplier<input id="d-ot" type="number" step="0.05" min="1" max="5" inputmode="decimal"></label>
+      </div>
+    </details>
+  </section>
+
+  <section class="panel">
+    <div class="loghead"><h2 id="logTitle">Days in this period</h2><button type="button" id="whatifBtn">What if I was paid a different rate?</button></div>
+    <div class="whatif" id="whatif" hidden>
+      <label for="wi-rate">Hourly rate to try<input id="wi-rate" type="number" step="0.01" min="0" inputmode="decimal"></label>
+      <button type="button" id="wi-reset">Back to logged rates</button>
+      <span class="fine">Everything on this page for the chosen period is recalculated at this rate. Overtime days keep their multiplier. Nothing is saved.</span>
+    </div>
+    <div id="log"></div>
+    <details style="margin-top:14px">
+      <summary>Backup and restore</summary>
+      <p class="explain">Copy the text below somewhere safe to keep a backup. To restore or move to another browser, paste a backup here and press Restore. Days with the same date are replaced.</p>
+      <label for="b-text">Backup text<textarea id="b-text" rows="5" style="width:100%;font-family:var(--font-num);font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:5px;color:inherit;padding:8px"></textarea></label>
+      <div class="form-actions" style="margin-top:8px"><button type="button" id="b-show">Show backup</button><button type="button" id="b-load">Restore from text</button></div>
+    </details>
+  </section>
+
+  </div>
+
+  <div class="tabpanel" id="tab-payday" role="tabpanel" aria-labelledby="tb-payday" hidden>
+  <section class="panel payday" id="pd-main" aria-label="Pay day">
+    <div class="pdnav">
+      <button type="button" id="pd-prev" aria-label="Previous pay period">&larr;</button>
+      <div class="pdlabel"><h2 style="margin:0">Pay period</h2><div id="pd-period" class="num"></div></div>
+      <button type="button" id="pd-next" aria-label="Next pay period">&rarr;</button>
+      <button type="button" id="pd-now" class="quiet">This period</button>
+    </div>
+    <div id="pdOut" aria-live="polite"></div>
+    <fieldset class="pdextra">
+      <legend>Not booked yet</legend>
+      <label for="pd-xshifts">More shifts expected before cut-off<input id="pd-xshifts" type="number" step="1" min="0" max="31" inputmode="numeric"></label>
+      <label for="pd-xrate">Rate type<select id="pd-xrate"></select></label>
+      <label for="pd-xhours">Hours paid per shift<input id="pd-xhours" type="number" step="0.25" min="0" max="24" inputmode="decimal"></label>
+    </fieldset>
+  </section>
+
+  <section class="panel payday">
+    <h2>Add a shift</h2>
+    <form class="pdform" id="ps-form">
+      <label for="ps-date">Date<input id="ps-date" type="date" required></label>
+      <label for="ps-type">Rate type<select id="ps-type"></select></label>
+      <label for="ps-paid">Hours paid<input id="ps-paid" type="number" step="0.25" min="0" max="24" inputmode="decimal" required></label>
+      <label for="ps-worked">Hours worked<input id="ps-worked" type="number" step="0.25" min="0" max="24" inputmode="decimal" required></label>
+      <label for="ps-mult">Pay multiplier<input id="ps-mult" type="number" step="0.05" min="0.1" max="10" inputmode="decimal"></label>
+      <div class="form-actions"><button class="primary" type="submit" id="ps-save">Add shift</button><span class="preview num" id="ps-preview"></span></div>
+    </form>
+    <p class="fine" style="margin:8px 0 0">Shifts added here also appear on the Log days tab, and shifts logged there count here. One shift per date.</p>
+  </section>
+
+  <section class="panel payday">
+    <details id="pd-setup">
+      <summary>Pay schedule and rates</summary>
+      <div class="pdset">
+        <fieldset>
+          <legend>Pay schedule</legend>
+          <label for="pd-cutoff">Cut-off day of the month<input id="pd-cutoff" type="number" step="1" min="1" max="31" inputmode="numeric"></label>
+          <label for="pd-payday">Pay day of the month<input id="pd-payday" type="number" step="1" min="1" max="31" inputmode="numeric"></label>
+          <label for="pd-month">Paid in
+            <select id="pd-month"><option value="same">The same month as the cut-off</option><option value="next">The month after the cut-off</option></select>
+          </label>
+          <label class="check" for="pd-weekend"><input id="pd-weekend" type="checkbox"> If pay day is a weekend, paid the Friday before</label>
+          <p class="fine wide" style="margin:0">A cut-off of 20 means each pay period runs from the 21st of one month to the 20th of the next. In shorter months the last day is used.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Your rates</legend>
+          <div id="pd-rates"></div>
+          <button type="button" id="pd-addrate">Add a rate</button>
+          <p class="fine" style="margin:0">Pick these when you log a shift. Changing a rate here does not change shifts you have already logged.</p>
+        </fieldset>
+      </div>
+    </details>
+  </section>
+  </div>
+
+  <div class="tabpanel" id="tab-week" role="tabpanel" aria-labelledby="tb-week" hidden>
+  <section class="panel quick" id="quick" aria-label="Quick week">
+    <h2>Quick week</h2>
+    <p class="explain" style="margin:0">Work out a week without logging each day. Enter how many shifts, the hours paid and worked, and your rate.</p>
+    <div class="qgrid">
+      <label for="q-shifts">Shifts<input id="q-shifts" type="number" step="1" min="0" max="14" inputmode="numeric"></label>
+      <label for="q-mode">Hours are
+        <select id="q-mode"><option value="shift">Per shift</option><option value="total">For the whole week</option></select>
+      </label>
+      <label for="q-rate">Hourly rate<input id="q-rate" type="number" step="0.01" min="0" inputmode="decimal"></label>
+      <label for="q-paid"><span id="q-paid-t">Hours paid per shift</span><input id="q-paid" type="number" step="0.25" min="0" inputmode="decimal"></label>
+      <label for="q-worked"><span id="q-worked-t">Hours worked per shift</span><input id="q-worked" type="number" step="0.25" min="0" inputmode="decimal"></label>
+      <label for="q-mult">Pay multiplier<input id="q-mult" type="number" step="0.05" min="0.1" max="10" inputmode="decimal"></label>
+    </div>
+    <div id="quickOut" aria-live="polite"></div>
+  </section>
+  </div>
+
+  <div class="tabpanel" id="tab-salary" role="tabpanel" aria-labelledby="tb-salary" hidden>
+  <section class="panel quick salary" id="salary-calc" aria-label="Salary calculator">
+    <h2>Salary calculator</h2>
+    <p class="explain" style="margin:0">Your pay from the hours you are paid for, then what overtime adds. Tax is worked out on the whole year including overtime, so each overtime shift is taxed at your top rate.</p>
+    <div class="sgrid">
+      <fieldset>
+        <legend>Basic pay</legend>
+        <label for="s-hours">Hours paid per week<input id="s-hours" type="number" step="0.25" min="0" max="168" inputmode="decimal"></label>
+        <label for="s-rate">Hourly rate<input id="s-rate" type="number" step="0.01" min="0" inputmode="decimal"></label>
+        <label for="s-weeks" class="wide">Paid weeks per year<input id="s-weeks" type="number" step="1" min="1" max="52" inputmode="numeric"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Overtime</legend>
+        <label for="s-othours">Hours per overtime shift<input id="s-othours" type="number" step="0.25" min="0" max="24" inputmode="decimal"></label>
+        <label for="s-otmult">Pay multiplier<input id="s-otmult" type="number" step="0.05" min="0.1" max="10" inputmode="decimal"></label>
+        <label for="s-basis">Overtime shifts counted
+          <select id="s-basis"><option value="month">Per month</option><option value="week">Per week</option></select>
+        </label>
+        <label for="s-rows">Show up to
+          <select id="s-rows"><option value="3">3 shifts</option><option value="5">5 shifts</option><option value="7">7 shifts</option><option value="10">10 shifts</option><option value="15">15 shifts</option></select>
+        </label>
+      </fieldset>
+      <fieldset class="pen">
+        <legend>Pension</legend>
+        <label for="pn-pct">Your contribution (%)<input id="pn-pct" type="number" step="0.5" min="0" max="100" inputmode="decimal"></label>
+        <label for="pn-type">Scheme type
+          <select id="pn-type"><option value="ras">Relief at source (e.g. NEST)</option><option value="netpay">Net pay (before income tax)</option><option value="sacrifice">Salary sacrifice</option></select>
+        </label>
+        <label for="pn-basis">Worked out on
+          <select id="pn-basis"><option value="qualifying">Qualifying earnings</option><option value="all">All pay</option></select>
+        </label>
+        <label for="pn-emp">Employer contribution (%)<input id="pn-emp" type="number" step="0.5" min="0" max="100" inputmode="decimal"></label>
+        <p class="fine wide" style="margin:0">Applies to every take-home figure in the app. Set your contribution to 0 for no pension. Qualifying earnings means pay between £6,240 and £50,270 a year, the usual workplace default. Your payslip or pension provider will tell you the scheme type.</p>
+      </fieldset>
+    </div>
+    <div id="salaryOut" aria-live="polite"></div>
+    <details class="taxinfo" id="taxinfo">
+      <summary>How your tax is worked out</summary>
+      <label for="s-taxview" class="taxview">Show the breakdown for
+        <select id="s-taxview"></select>
+      </label>
+      <div id="taxInfoBody"></div>
+    </details>
+  </section>
+  </div>
+
+  <div class="tabpanel" id="tab-planner" role="tabpanel" aria-labelledby="tb-planner" hidden>
+  <section class="panel plan" id="planner-calc" aria-label="Monthly wage planner">
+    <h2>Monthly wage planner</h2>
+    <p class="explain" style="margin:0">Plan a typical month on its own, separate from the days you log. Enter your usual week, then any overtime and how many times you do it in a month.</p>
+    <div class="pgrid">
+      <fieldset>
+        <legend>Usual week</legend>
+        <label for="p-paid">Hours paid per week<input id="p-paid" type="number" step="0.25" min="0" max="168" inputmode="decimal"></label>
+        <label for="p-worked">Hours actually worked per week<input id="p-worked" type="number" step="0.25" min="0" max="168" inputmode="decimal"></label>
+        <label for="p-rate" class="wide">Hourly rate<input id="p-rate" type="number" step="0.01" min="0" inputmode="decimal"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Overtime</legend>
+        <label for="p-otpaid">Hours paid per overtime shift<input id="p-otpaid" type="number" step="0.25" min="0" max="24" inputmode="decimal"></label>
+        <label for="p-otworked">Hours actually worked per overtime shift<input id="p-otworked" type="number" step="0.25" min="0" max="24" inputmode="decimal"></label>
+        <label for="p-otmult">Pay multiplier<input id="p-otmult" type="number" step="0.05" min="0.1" max="10" inputmode="decimal"></label>
+        <label for="p-ottimes">Overtime shifts per month<input id="p-ottimes" type="number" step="1" min="0" max="31" inputmode="numeric"></label>
+      </fieldset>
+    </div>
+    <div id="plannerOut" aria-live="polite"></div>
+  </section>
+
+  </div>
+
+  <div class="tabpanel" id="tab-fuel" role="tabpanel" aria-labelledby="tb-fuel" hidden>
+  <section class="panel fuel" id="fuel-calc" aria-label="Fuel cost">
+    <h2>Fuel cost</h2>
+    <p class="explain" style="margin:0">Work out what fuel costs per shift, per week and per month from your miles per gallon. Gallons are UK (imperial) gallons.</p>
+    <div class="fgrid">
+      <label for="fu-mpg">Miles per gallon<input id="fu-mpg" type="number" step="0.1" min="0" inputmode="decimal"></label>
+      <label for="fu-dist">Miles per shift<input id="fu-dist" type="number" step="0.1" min="0" inputmode="decimal"></label>
+      <label for="fu-shifts">Shifts per week<input id="fu-shifts" type="number" step="1" min="0" max="14" inputmode="numeric"></label>
+      <label for="fu-price">Fuel price (pence per litre)<input id="fu-price" type="number" step="0.1" min="0" inputmode="decimal" placeholder="e.g. 145.9"></label>
+    </div>
+    <div id="fuelOut" aria-live="polite"></div>
+    <div class="fsteps">
+      <h3>Cost at different miles per gallon</h3>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <label for="fu-step" style="flex:0 1 200px">Step between rows (mpg)<input id="fu-step" type="number" step="0.5" min="0.5" inputmode="decimal"></label>
+        <label for="fu-rows" style="flex:0 1 200px">Rows above and below yours
+          <select id="fu-rows"><option value="3">3</option><option value="5">5</option><option value="7">7</option><option value="10">10</option><option value="15">15</option></select>
+        </label>
+      </div>
+      <div id="fuelSteps" aria-live="polite"></div>
+    </div>
+    <div class="fsteps">
+      <h3>Cost at different fuel prices</h3>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <label for="fu-pstep" style="flex:0 1 200px">Step between rows (pence)<input id="fu-pstep" type="number" step="0.5" min="0.5" inputmode="decimal"></label>
+        <label for="fu-prows" style="flex:0 1 200px">Rows above and below yours
+          <select id="fu-prows"><option value="3">3</option><option value="5">5</option><option value="7">7</option><option value="10">10</option><option value="15">15</option></select>
+        </label>
+      </div>
+      <div id="fuelPrices" aria-live="polite"></div>
+    </div>
+  </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var DEFAULTS = { rate: 25, paidHours: 12, currency: "GBP", days: 5, weekHours: 48, weeks: 52, payType: "employed", overtime: 1.5, afterTax: false };
+  var state = {
+    entries: {},            // date -> {date, worked, paid, rate}
+    settings: Object.assign({}, DEFAULTS),
+    mode: "week", anchor: todayStr(), from: todayStr(), to: todayStr(),
+    editing: null, whatIf: null, dirty: {}, settingsDirty: false, formDirty: false, confirmReplace: null, loaded: false, storage: "pending", error: ""
+  };
+  var store = null;
+
+  /* ---------- dates ---------- */
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function fmt(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function parse(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function todayStr() { return fmt(new Date()); }
+  function addDays(s, n) { var d = parse(s); d.setDate(d.getDate() + n); return fmt(d); }
+  function dayDiff(a, b) { return Math.round((parse(b) - parse(a)) / 86400000); }
+  function range() {
+    var a = parse(state.anchor), s, e;
+    if (state.mode === "day") { s = e = state.anchor; }
+    else if (state.mode === "week") { var off = (a.getDay() + 6) % 7; s = addDays(state.anchor, -off); e = addDays(s, 6); }
+    else if (state.mode === "month") { s = fmt(new Date(a.getFullYear(), a.getMonth(), 1)); e = fmt(new Date(a.getFullYear(), a.getMonth() + 1, 0)); }
+    else if (state.mode === "year") { s = a.getFullYear() + "-01-01"; e = a.getFullYear() + "-12-31"; }
+    else { s = state.from <= state.to ? state.from : state.to; e = state.from <= state.to ? state.to : state.from; }
+    return [s, e];
+  }
+  function shift(dir) {
+    var a = parse(state.anchor);
+    if (state.mode === "day") state.anchor = addDays(state.anchor, dir);
+    else if (state.mode === "week") state.anchor = addDays(state.anchor, 7 * dir);
+    else if (state.mode === "month") state.anchor = fmt(new Date(a.getFullYear(), a.getMonth() + dir, 1));
+    else if (state.mode === "year") state.anchor = fmt(new Date(a.getFullYear() + dir, 0, 1));
+    else { var r = range(), len = dayDiff(r[0], r[1]) + 1; state.from = addDays(r[0], dir * len); state.to = addDays(r[1], dir * len); }
+  }
+  var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var MONL = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  var DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  function nice(s, withYear) { var d = parse(s); return d.getDate() + " " + MON[d.getMonth()] + (withYear ? " " + d.getFullYear() : ""); }
+  function periodLabel() {
+    var r = range(), a = parse(r[0]);
+    if (state.mode === "day") return DOW[a.getDay()] + " " + nice(r[0], true);
+    if (state.mode === "week") return nice(r[0], parse(r[0]).getFullYear() !== parse(r[1]).getFullYear()) + " – " + nice(r[1], true);
+    if (state.mode === "month") return MONL[a.getMonth()] + " " + a.getFullYear();
+    if (state.mode === "year") return String(a.getFullYear());
+    return "";
+  }
+
+  /* ---------- money / numbers ---------- */
+  function money(n) {
+    try { return new Intl.NumberFormat("en-GB", { style: "currency", currency: state.settings.currency }).format(n); }
+    catch (e) { return "£" + n.toFixed(2); }
+  }
+  function hrs(n) { return (Math.round(n * 100) / 100).toString(); }
+  function num(v) { var n = parseFloat(v); return isFinite(n) ? n : NaN; }
+
+  /* ---------- math ---------- */
+  function sum(list) {
+    var worked = 0, paid = 0, pay = 0, base = 0;
+    list.forEach(function (e) { worked += e.worked; paid += e.paid; pay += e.paid * e.rate * (e.mult || 1); base += e.paid * e.rate; });
+    return {
+      n: list.length, worked: worked, paid: paid, pay: pay, baseNominal: paid > 0 ? base / paid : null,
+      real: worked > 0 ? pay / worked : null,
+      nominal: paid > 0 ? pay / paid : null,
+      gap: paid - worked
+    };
+  }
+  function inRange(r) {
+    return Object.keys(state.entries).sort().filter(function (d) { return d >= r[0] && d <= r[1]; })
+      .map(function (d) { var e = state.entries[d]; return state.whatIf != null ? { date: e.date, worked: e.worked, paid: e.paid, rate: state.whatIf, mult: e.mult || 1 } : e; });
+  }
+
+  /* ---------- storage ---------- */
+  function makeLocalStore() {
+    var KEY = "realrate:v1", mem = null;
+    function read() {
+      try { var raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch (e) {}
+      return mem || { entries: {}, settings: {} };
+    }
+    function write(obj) { mem = obj; try { localStorage.setItem(KEY, JSON.stringify(obj)); } catch (e) {} }
+    return {
+      kind: "local",
+      start: function (cb) { var o = read(); cb(o.entries || {}, o.settings || {}); },
+      saveEntry: function (e) { var o = read(); o.entries = o.entries || {}; o.entries[e.date] = e; write(o); return Promise.resolve(); },
+      deleteEntry: function (d) { var o = read(); if (o.entries) delete o.entries[d]; write(o); return Promise.resolve(); },
+      saveSettings: function (s) { var o = read(); o.settings = s; write(o); return Promise.resolve(); },
+      local: true
+    };
+  }
+  function makeDbStore(db, uid) {
+    var col = db.collection("data/users/" + uid);
+    return {
+      kind: "db",
+      start: function (cb, onErr) {
+        var timer = setTimeout(function () { state.error = "Can't reach your saved data yet."; render(); }, 10000);
+        col.onSnapshot(function (snap) {
+          if (!snap.metadata.fromCache) { clearTimeout(timer); if (state.error) { state.error = ""; } }
+          var entries = {}, settings = {};
+          snap.docs.forEach(function (d) {
+            var data = d.data(); if (!data) return;
+            if (d.id === "settings") settings = data; else entries[d.id] = data;
+          });
+          cb(entries, settings);
+        }, function () { clearTimeout(timer); state.error = "Saved data is unavailable right now."; render(); });
+      },
+      saveEntry: function (e) { return col.doc(e.date).set(e); },
+      deleteEntry: function (d) { return col.doc(d).delete(); },
+      saveSettings: function (s) { return col.doc("settings").set(s); }
+    };
+  }
+  function applyData(entries, settings) {
+    var clean = {};
+    Object.keys(entries).forEach(function (k) {
+      var e = entries[k];
+      if (e && typeof e.worked === "number" && typeof e.paid === "number" && typeof e.rate === "number") clean[k] = { date: k, worked: e.worked, paid: e.paid, rate: e.rate, mult: typeof e.mult === "number" && e.mult > 0 ? e.mult : 1, rateName: typeof e.rateName === "string" ? e.rateName.slice(0, 40) : "" };
+    });
+    // Keep local changes that are not saved yet, so a save coming back cannot undo them.
+    Object.keys(state.dirty).forEach(function (d) { if (state.entries[d]) clean[d] = state.entries[d]; });
+    state.entries = clean;
+    if (!state.settingsDirty) state.settings = Object.assign({}, DEFAULTS, settings);
+    var first = !state.loaded;
+    state.loaded = true;
+    if (!state.editing && (first || !state.formDirty)) fillFormDefaults();
+    fillPlanner(); fillFuel(); fillQuick(); fillSalary(); fillPension(); fillPayday();
+    render();
+  }
+  function persist(p) {
+    return p.then(function () { state.error = ""; render(); }, function () { state.error = "That change did not save. Try again."; render(); });
+  }
+
+  /* ---------- DOM ---------- */
+  function $(id) { return document.getElementById(id); }
+  var MODES = [["day","Day"],["week","Week"],["month","Month"],["year","Year"],["custom","Custom"]];
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+  function renderPicker() {
+    $("modes").innerHTML = MODES.map(function (m) {
+      return '<button type="button" data-mode="' + m[0] + '" class="' + (state.mode === m[0] ? "on" : "") + '" aria-pressed="' + (state.mode === m[0]) + '">' + m[1] + "</button>";
+    }).join("");
+    var custom = state.mode === "custom";
+    $("custom").hidden = !custom;
+    $("plabel").hidden = custom;
+    $("plabel").textContent = periodLabel();
+    if (custom) { $("from").value = state.from; $("to").value = state.to; }
+    var tm = $("taxmode"), at = !!state.settings.afterTax;
+    tm.hidden = state.settings.currency !== "GBP";
+    tm.innerHTML = [["0", "Before tax"], ["1", "After tax"]].map(function (o) {
+      var on = (o[0] === "1") === at;
+      return '<button type="button" data-tax="' + o[0] + '" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '">' + o[1] + '</button>';
+    }).join("");
+  }
+
+  function renderSummary() {
+    var r = range(), list = inRange(r), t = sum(list), el = $("summary");
+    if (!list.length) {
+      el.innerHTML = '<div class="empty"><h2>Real hourly rate</h2>' +
+        (Object.keys(state.entries).length ? "No days logged in this period." : "Log a day below to see what you really earn per hour worked.") +
+        '<div class="ex">Example: paid for 12 hours at ' + money(25) + ' = ' + money(300) + '. You only worked 10, so your real rate is <b class="num">' + money(30) + '/h</b>.</div></div>';
+      return;
+    }
+    var k = keepFactor(t.baseNominal), after = isAfter(), real = t.real == null ? null : t.real * k, nominalK = t.nominal * k, diff = real == null ? 0 : real - nominalK;
+    var deltaCls = diff > 0.005 ? "pos" : diff < -0.005 ? "neg" : "";
+    var deltaTxt = real == null ? "" :
+      (diff > 0.005 ? "+" + money(diff) + "/h above your paid rate of " + money(nominalK) :
+       diff < -0.005 ? "−" + money(-diff) + "/h below your paid rate of " + money(nominalK) :
+       "Same as your paid rate");
+    var gapLabel = t.gap >= 0 ? "Paid but not worked" : "Worked but not paid";
+    var explain = "";
+    if (real != null && Math.abs(t.gap) > 0.001) {
+      explain = t.gap > 0
+        ? "You were paid for <b>" + hrs(t.gap) + " h</b> you did not work. Spread across the <b>" + hrs(t.worked) + " h</b> you did work, that lifts every hour."
+        : "You worked <b>" + hrs(-t.gap) + " h</b> more than you were paid for. Spread across all <b>" + hrs(t.worked) + " h</b>, that lowers every hour.";
+    }
+    el.innerHTML =
+      (state.whatIf != null ? '<div><span class="delta" style="margin:0 0 12px">What if: paid ' + money(state.whatIf) + '/h base rate. Not saved.</span></div>' : '') +
+      '<div class="hero"><div>' +
+        '<h2>Real hourly rate' + (after ? ' after tax' : '') + '</h2>' +
+        '<div class="big num">' + (real == null ? "—" : money(real)) + '<small> /h</small></div>' +
+        (real == null ? '<div class="cap">No hours worked in this period.</div>' : '<span class="delta ' + deltaCls + '">' + deltaTxt + '</span>' +
+          (after ? '<div class="cap">Before tax: <b class="num">' + money(t.real) + '/h</b> real, paid rate ' + money(t.nominal) + '/h</div>' : '')) +
+      '</div>' +
+      '<div class="stats">' +
+        (after ? stat("Pay before tax", money(t.pay)) + stat("Take-home pay", money(t.pay * k)) : stat("Total pay", money(t.pay)) + stat("Days logged", t.n)) +
+        stat("Hours worked", hrs(t.worked)) + stat("Hours paid", hrs(t.paid)) +
+        (after ? stat("Days logged", t.n) : '') +
+        '<div class="stat"' + (after ? '' : ' style="grid-column:1/-1;padding-left:0;border-left:0"') + '><div class="k">' + gapLabel + '</div><div class="v num ' + (t.gap > 0 ? "pos" : t.gap < 0 ? "neg" : "") + '">' + hrs(Math.abs(t.gap)) + ' h</div></div>' +
+      '</div></div>' + (explain ? '<div class="explain">' + explain + '</div>' : "") +
+      (after ? '<div class="explain">Showing pay after estimated income tax and National Insurance: about <b>' + (Math.round((1 - k) * 1000) / 10) + '%</b> taken off, based on ' + hrs(state.settings.weekHours) + ' h paid a week at ' + money(t.baseNominal) + '/h. The full breakdown is below.</div>' : "") + taxBlock(t);
+  }
+  function ukTax(inc, selfEmp) {
+    var pa = Math.max(0, 12570 - Math.max(0, (inc - 100000) / 2));
+    var taxable = Math.max(0, inc - pa), tax = Math.min(taxable, 37700) * 0.2;
+    if (taxable > 37700) tax += (Math.min(taxable, 125140) - 37700) * 0.4;
+    if (taxable > 125140) tax += (taxable - 125140) * 0.45;
+    var ni = Math.max(0, Math.min(inc, 50270) - 12570) * (selfEmp ? 0.06 : 0.08) + Math.max(0, inc - 50270) * 0.02;
+    return { tax: tax, ni: ni };
+  }
+  var PEN_TYPES = { ras: "relief at source", netpay: "net pay", sacrifice: "salary sacrifice" };
+  function pension() {
+    var p = Object.assign({ pct: 0, type: "ras", basis: "qualifying", employer: 0 }, state.settings.pension || {});
+    if (!PEN_TYPES[p.type]) p.type = "ras"; if (p.basis !== "all") p.basis = "qualifying";
+    if (!(p.pct >= 0)) p.pct = 0; if (!(p.employer >= 0)) p.employer = 0;
+    return p;
+  }
+  function pensionOn() { return state.settings.currency === "GBP" && pension().pct > 0; }
+  function penType() { return state.settings.payType === "self" ? "ras" : pension().type; } // self-employed pensions are relief at source
+  function penLabel() { return "Pension (" + PEN_TYPES[penType()] + ")"; }
+  function penNote() {
+    if (!pensionOn()) return "";
+    var p = pension();
+    return " Pension: " + hrs(p.pct) + "% " + PEN_TYPES[penType()] + " on " + (p.basis === "all" ? "all pay" : "qualifying earnings") + ", set on the Salary tab.";
+  }
+  // Yearly income tax, NI and the pension taken from your pay, for a year's gross pay.
+  //  relief at source: you pay 80% of the contribution from take-home, the government adds 20%
+  //  net pay: contribution comes off before income tax (not before NI)
+  //  salary sacrifice: contribution comes off before income tax and NI
+  function payDeductions(gross, noPension) {
+    var selfEmp = state.settings.payType === "self", p = pension(), r;
+    if (noPension || !(p.pct > 0)) { r = ukTax(gross, selfEmp); return { tax: r.tax, ni: r.ni, pen: 0, contrib: 0, employer: 0 }; }
+    var base = p.basis === "all" ? gross : Math.min(Math.max(gross - 6240, 0), 50270 - 6240);
+    var contrib = base * p.pct / 100, employer = selfEmp ? 0 : base * p.employer / 100, t = penType();
+    if (t === "sacrifice") { r = ukTax(Math.max(0, gross - contrib), selfEmp); return { tax: r.tax, ni: r.ni, pen: contrib, contrib: contrib, employer: employer }; }
+    if (t === "netpay") return { tax: ukTax(Math.max(0, gross - contrib), selfEmp).tax, ni: ukTax(gross, selfEmp).ni, pen: contrib, contrib: contrib, employer: employer };
+    r = ukTax(gross, selfEmp);
+    return { tax: r.tax, ni: r.ni, pen: contrib * 0.8, contrib: contrib, employer: employer };
+  }
+  function isAfter() { return !!state.settings.afterTax && state.settings.currency === "GBP"; }
+  // Share of pay you keep after estimated income tax and NI, for a typical week at this base rate.
+  function keepFactor(baseRate) {
+    var s = state.settings;
+    if (!isAfter() || !(baseRate > 0)) return 1;
+    var annual = s.weekHours * baseRate * s.weeks, r = payDeductions(annual);
+    return annual > 0 ? (annual - r.tax - r.ni - r.pen) / annual : 1;
+  }
+  function taxBlock(t) {
+    var s = state.settings;
+    if (s.currency !== "GBP") return '<div class="tax"><div class="fine">Take-home estimates are for UK pay, so they are hidden while the currency is not GBP.</div></div>';
+    if (!(t.paid > 0) || t.real == null) return "";
+    var selfEmp = s.payType === "self";
+    // A typical week (Monday to Sunday): hours paid per week x average paid rate. Pay is the same however you slice it;
+    // only the hourly figures differ, by dividing by hours paid or by hours actually worked.
+    var weekly = s.weekHours * t.baseNominal, annual = weekly * s.weeks;
+    var paidYear = s.weekHours * s.weeks, workedYear = paidYear * (t.worked / t.paid), workedWeek = s.weekHours * (t.worked / t.paid);
+    var r = payDeductions(annual), net = annual - r.tax - r.ni - r.pen, f = annual > 0 ? t.pay / annual : 0;
+    function row(label, v, cls) {
+      return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + '</td>' +
+        '<td class="num">' + money(v / paidYear) + '</td><td class="num realc">' + money(v / workedYear) + '</td>' +
+        '<td class="num sep">' + money(v * f) + '</td><td class="num">' + money(v / s.weeks) + '</td><td class="num">' + money(v / 12) + '</td><td class="num">' + money(v) + '</td></tr>';
+    }
+    return '<div class="tax"><h3>Estimated take-home</h3><div class="scroll"><table><thead>' +
+      '<tr><th></th><th class="grp" colspan="2">Per hour</th><th class="grp sep" colspan="4">Total pay</th></tr>' +
+      '<tr><th></th><th>Paid hour</th><th>Real hour</th><th class="sep">This period</th><th>Week (Mon\u2013Sun)</th><th>Month</th><th>Year</th></tr></thead><tbody>' +
+      row("Pay before tax", annual) +
+      row("Income tax", -r.tax) +
+      row(selfEmp ? "Class 4 National Insurance" : "National Insurance", -r.ni) +
+      (r.pen > 0 ? row(penLabel(), -r.pen) : "") +
+      row(selfEmp ? "Left after tax and NI" : "Take-home", net, "total") +
+      '</tbody></table></div>' +
+      '<div class="explain">In a typical week you are paid for <b>' + hrs(s.weekHours) + ' h</b> and work <b>' + hrs(workedWeek) + ' h</b>. The pay is the same either way. <b>Paid hour</b> divides it by the hours you are paid for. <b>Real hour</b> divides it by the hours you actually work.</div>' +
+      '<div class="fine">Week = ' + hrs(s.weekHours) + ' h paid \u00d7 your average base rate of ' + money(t.baseNominal) + '/h = ' + money(weekly) + '. Overtime multipliers are left out of this projection, so use the Planner tab for overtime. Month = week \u00d7 ' + s.weeks + ' \u00f7 12. Year = week \u00d7 ' + s.weeks + '. Uses 2026/27 rates for England, Wales and Northern Ireland, tax code 1257L, and no ' + (pensionOn() ? '' : 'pension, ') + 'student loan or other income. Scottish tax rates differ. Change hours and weeks under Defaults for new days.' + penNote() + ' <a href="#salary" class="taxlink">How tax is worked out</a>.</div></div>';
+  }
+  var PIDS = { paidWeek: "p-paid", workedWeek: "p-worked", rate: "p-rate", otPaid: "p-otpaid", otWorked: "p-otworked", otMult: "p-otmult", otTimes: "p-ottimes" };
+  function planner() {
+    var s = state.settings;
+    return Object.assign({ paidWeek: s.weekHours, workedWeek: s.weekHours, rate: s.rate, otPaid: 8, otWorked: 8, otMult: s.overtime, otTimes: 2 }, s.planner || {});
+  }
+  function fillPlanner() {
+    var a = document.activeElement; if (a && a.id && a.id.indexOf("p-") === 0) return;
+    var p = planner(); Object.keys(PIDS).forEach(function (k) { $(PIDS[k]).value = p[k]; });
+  }
+  function renderPlanner() {
+    var p = planner(), s = state.settings, WPM = 52 / 12, gbp = s.currency === "GBP", selfEmp = s.payType === "self";
+    var stdPay = p.paidWeek * p.rate * WPM, otPay = p.otPaid * p.rate * p.otMult * p.otTimes, gross = stdPay + otPay;
+    var paidH = p.paidWeek * WPM + p.otPaid * p.otTimes, workedH = p.workedWeek * WPM + p.otWorked * p.otTimes;
+    var r = gbp ? payDeductions(gross * 12) : { tax: 0, ni: 0, pen: 0 }, net = gross - r.tax / 12 - r.ni / 12 - r.pen / 12;
+    function cell(v, h) { return h > 0 ? money(v / h) : "\u2014"; }
+    function hc(v) { return v == null ? "\u2014" : money(v); }
+    function row(label, m, hourly, cls, ph, rh) {
+      return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + '</td>' +
+        '<td class="num">' + (ph !== undefined ? hc(ph) : hourly ? cell(m, paidH) : "") + '</td><td class="num realc">' + (ph !== undefined ? hc(rh) : hourly ? cell(m, workedH) : "") + '</td>' +
+        '<td class="num sep">' + money(m) + '</td><td class="num">' + money(m * 12) + '</td></tr>';
+    }
+    var rows = row("Usual weeks (" + hrs(p.paidWeek) + " h \u00d7 " + money(p.rate) + " \u00d7 52 \u00f7 12)", stdPay, false, "sub", p.rate, p.workedWeek > 0 ? p.rate * p.paidWeek / p.workedWeek : null) +
+      row("Overtime (" + hrs(p.otPaid) + " h \u00d7 " + hrs(p.otMult) + "\u00d7 \u00d7 " + p.otTimes + ")", otPay, false, "sub", p.rate * p.otMult, p.otWorked > 0 ? p.rate * p.otMult * p.otPaid / p.otWorked : null) +
+      row("Pay before tax", gross, true, "");
+    if (gbp) rows += row("Income tax", -r.tax / 12, true) + row(selfEmp ? "Class 4 National Insurance" : "National Insurance", -r.ni / 12, true) + (r.pen > 0 ? row(penLabel(), -r.pen / 12, true) : "") + row(selfEmp ? "Left after tax and NI" : "Take-home", net, true, "total");
+    var same = Math.abs(paidH - workedH) < 0.005;
+    var all = sum(Object.keys(state.entries).map(function (k) { return state.entries[k]; }));
+    var canRatio = all.paid > 0 && all.worked > 0 && Math.abs(all.paid - all.worked) > 0.005;
+    var note = same ? '<div class="note"><b>Hours worked is the same as hours paid, so the real hour matches the paid hour.</b> Enter fewer hours actually worked (for example 40 instead of 48) and the real hour will rise.' +
+      (canRatio ? '<br><button type="button" data-act="ratio">Fill hours worked from my logged days</button>' : '') + '</div>' : '';
+    $("plannerOut").innerHTML = note + '<div class="scroll"><table><thead><tr><th></th><th>Paid hour</th><th>Real hour</th><th class="sep">Month</th><th>Year</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="explain">Overtime pays <b>' + money(p.rate * p.otMult) + '/h</b> (' + money(p.rate) + ' \u00d7 ' + hrs(p.otMult) + '). In a typical month you are paid for <b>' + hrs(paidH) + ' h</b> and work <b>' + hrs(workedH) + ' h</b>. Pay before tax is <b>' + money(gross) + '</b>, which is <b>' + (workedH > 0 ? money(gross / workedH) : "\u2014") + '</b> for each hour worked.</div>' +
+      '<div class="fine">A month is 52 \u00f7 12 weeks. Tax assumes every month is like this one' + (gbp ? ', using 2026/27 rates for England, Wales and Northern Ireland, tax code 1257L, no ' + (pensionOn() ? '' : 'pension or ') + 'student loan' : '. Tax is only estimated for GBP') + '.' + penNote() + ' Saved with your settings and not affected by the days you log.</div>';
+  }
+  var settingsTimer, settingsTok = 0;
+  function queueSettingsSave() {
+    var tok = ++settingsTok;
+    state.settingsDirty = true;
+    clearTimeout(settingsTimer);
+    var run = function () {
+      settingsTimer = null; pendingSettings = null;
+      function done() { if (tok === settingsTok) state.settingsDirty = false; }
+      persist(store.saveSettings(state.settings).then(done, function (e) { done(); throw e; }));
+    };
+    pendingSettings = run;
+    settingsTimer = setTimeout(run, 600);
+  }
+  var pendingSettings = null;
+  // Save anything still waiting when the app is closed, put in the background or the tab is switched.
+  function flushSaves() {
+    if (pendingSettings) { clearTimeout(settingsTimer); pendingSettings(); }
+    Object.keys(saveTimers).forEach(function (d) {
+      if (state.dirty[d] && state.entries[d]) { clearTimeout(saveTimers[d]); store.saveEntry(state.entries[d]); }
+    });
+  }
+  window.addEventListener("pagehide", flushSaves);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flushSaves(); });
+  function plannerInput() {
+    var o = {};
+    Object.keys(PIDS).forEach(function (k) { var v = num($(PIDS[k]).value); o[k] = v >= 0 ? v : 0; });
+    state.settings.planner = o; renderPlanner();
+    queueSettingsSave();
+  }
+  var FIDS = { mpg: "fu-mpg", dist: "fu-dist", shifts: "fu-shifts", price: "fu-price", step: "fu-step", rows: "fu-rows", pstep: "fu-pstep", prows: "fu-prows" };
+  var LITRES_PER_GALLON = 4.54609;
+  var ROW_CHOICES = [3, 5, 7, 10, 15];
+  function fuel() {
+    var f = Object.assign({ mpg: 35, dist: 100, shifts: 5, price: 1.45, step: 2, rows: 5, pstep: 5, prows: 5 }, state.settings.fuel || {});
+    f.shifts = Math.round(f.shifts); f.price = Math.round(f.price * 1000) / 1000;
+    if (!(f.step > 0)) f.step = 2; if (ROW_CHOICES.indexOf(f.rows) < 0) f.rows = 5;
+    if (!(f.pstep > 0)) f.pstep = 5; if (ROW_CHOICES.indexOf(f.prows) < 0) f.prows = 5;
+    return f;
+  }
+  function fillFuel() {
+    var a = document.activeElement; if (a && a.id && a.id.indexOf("fu-") === 0) return;
+    var f = fuel(); Object.keys(FIDS).forEach(function (k) { $(FIDS[k]).value = f[k]; });
+    $("fu-price").value = Math.round(f.price * 1000) / 10;
+  }
+  function renderFuel() {
+    var f = fuel(), gbp = state.settings.currency === "GBP";
+    if (!(f.mpg > 0)) { $("fuelOut").innerHTML = '<div class="empty" style="margin-top:12px">Enter your miles per gallon to see the cost.</div>'; $("fuelSteps").innerHTML = ""; $("fuelPrices").innerHTML = ""; return; }
+    var litres = f.dist / f.mpg * LITRES_PER_GALLON, cost = litres * f.price;
+    renderFuelSteps(f);
+    renderFuelPrices(f);
+    // Week = shifts per week. Month = week x 52 / 12. Year = week x 52.
+    function cols(x) { return [x, x * f.shifts, x * f.shifts * 52 / 12, x * f.shifts * 52]; }
+    function row(label, x, fmtFn, cls) {
+      return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + '</td>' + cols(x).map(function (v, i) { return '<td class="num' + (i === 1 ? ' sep' : '') + '">' + fmtFn(v) + '</td>'; }).join("") + '</tr>';
+    }
+    var cpm = f.dist > 0 ? cost / f.dist : null;
+    $("fuelOut").innerHTML = '<div class="scroll" style="margin-top:12px"><table><thead><tr><th></th><th>Per shift</th><th class="sep">Week</th><th>Month</th><th>Year</th></tr></thead><tbody>' +
+      row("Fuel used", litres, function (v) { return hrs(Math.round(v * 10) / 10) + " L"; }) +
+      row("Fuel cost", cost, money, "total") + '</tbody></table></div>' +
+      '<div class="explain">That is <b>' + (cpm == null ? "\u2014" : gbp ? (Math.round(cpm * 1000) / 10) + "p" : money(cpm)) + '</b> a mile, using ' + hrs(Math.round(litres / LITRES_PER_GALLON * 100) / 100) + ' gallons (' + hrs(Math.round(litres * 100) / 100) + ' L) per shift.</div>' +
+      '<div class="fine">1 gallon = 4.546 litres. Week = shifts per week. Month = week \u00d7 52 \u00f7 12. Year = week \u00d7 52. Saved with your settings.</div>';
+  }
+  function renderFuelSteps(f) {
+    var base = f.dist / f.mpg * LITRES_PER_GALLON * f.price * f.shifts * 52 / 12, rows = "";
+    for (var i = -f.rows; i <= f.rows; i++) {
+      var m = Math.round((f.mpg + i * f.step) * 100) / 100; if (m <= 0) continue;
+      var shift = f.dist / m * LITRES_PER_GALLON * f.price, wk = shift * f.shifts, mo = wk * 52 / 12, d = mo - base;
+      rows += '<tr' + (i === 0 ? ' class="cur"' : '') + '><td>' + hrs(m) + ' mpg' + (i === 0 ? ' (yours)' : '') + '</td><td class="num">' + money(shift) + '</td><td class="num">' + money(wk) + '</td><td class="num">' + money(mo) + '</td><td class="num">' + money(wk * 52) + '</td><td class="num ' + (d < -0.005 ? "pos" : d > 0.005 ? "neg" : "") + '">' + (i === 0 ? "\u2014" : (d > 0 ? "+" : "\u2212") + money(Math.abs(d))) + '</td></tr>';
+    }
+    $("fuelSteps").innerHTML = '<div class="scroll"><table><thead><tr><th>Miles per gallon</th><th>Per shift</th><th>Week</th><th>Month</th><th>Year</th><th>Month vs yours</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  function renderFuelPrices(f) {
+    var yours = Math.round(f.price * 1000) / 10, litres = f.dist / f.mpg * LITRES_PER_GALLON;
+    var base = litres * f.price * f.shifts * 52 / 12, rows = "";
+    for (var i = -f.prows; i <= f.prows; i++) {
+      var pp = Math.round((yours + i * f.pstep) * 10) / 10; if (pp <= 0) continue;
+      var shift = litres * pp / 100, wk = shift * f.shifts, mo = wk * 52 / 12, d = mo - base;
+      rows += '<tr' + (i === 0 ? ' class="cur"' : '') + '><td>' + hrs(pp) + 'p' + (i === 0 ? ' (yours)' : '') + '</td><td class="num">' + money(shift) + '</td><td class="num">' + money(wk) + '</td><td class="num">' + money(mo) + '</td><td class="num">' + money(wk * 52) + '</td><td class="num ' + (d < -0.005 ? "pos" : d > 0.005 ? "neg" : "") + '">' + (i === 0 ? "\u2014" : (d > 0 ? "+" : "\u2212") + money(Math.abs(d))) + '</td></tr>';
+    }
+    $("fuelPrices").innerHTML = '<div class="scroll"><table><thead><tr><th>Price per litre</th><th>Per shift</th><th>Week</th><th>Month</th><th>Year</th><th>Month vs yours</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="fine">At your ' + hrs(Math.round(f.mpg * 10) / 10) + ' mpg and ' + hrs(f.dist) + ' miles a shift. Every 1p a litre adds ' + money(litres * 0.01 * f.shifts * 52 / 12) + ' a month.</div>';
+  }
+  function fuelInput() {
+    var o = {};
+    Object.keys(FIDS).forEach(function (k) { var x = num($(FIDS[k]).value); o[k] = x >= 0 ? x : 0; });
+    o.shifts = Math.round(o.shifts);
+    o.price = Math.round(o.price * 10) / 1000; // pence in the box, pounds when stored
+    state.settings.fuel = o; renderFuel();
+    queueSettingsSave();
+  }
+  var QIDS = { shifts: "q-shifts", paid: "q-paid", worked: "q-worked", rate: "q-rate", mult: "q-mult" };
+  function quick() {
+    var q = Object.assign({ shifts: 4, mode: "shift", paid: 12, worked: 10, rate: state.settings.rate, mult: 1 }, state.settings.quick || {});
+    q.shifts = Math.round(q.shifts); if (!(q.mult > 0)) q.mult = 1; if (q.mode !== "total") q.mode = "shift";
+    return q;
+  }
+  function fillQuick() {
+    var a = document.activeElement; if (a && a.id && a.id.indexOf("q-") === 0) return;
+    var q = quick(); Object.keys(QIDS).forEach(function (k) { $(QIDS[k]).value = q[k]; }); $("q-mode").value = q.mode;
+  }
+  function renderQuick() {
+    var q = quick(), s = state.settings, per = q.mode === "shift", gbp = s.currency === "GBP";
+    $("q-paid-t").textContent = per ? "Hours paid per shift" : "Hours paid this week";
+    $("q-worked-t").textContent = per ? "Hours worked per shift" : "Hours worked this week";
+    var paidW = per ? q.paid * q.shifts : q.paid, workedW = per ? q.worked * q.shifts : q.worked;
+    var pay = paidW * q.rate * q.mult, real = workedW > 0 ? pay / workedW : null, paidRate = paidW > 0 ? pay / paidW : null;
+    if (!(paidW > 0)) { $("quickOut").innerHTML = '<div class="empty">Enter the shifts and hours paid to see your week.</div>'; return; }
+    // Tax as if every working week were like this one; month and year use your weeks-per-year setting.
+    var r = gbp ? payDeductions(pay * s.weeks) : { tax: 0, ni: 0, pen: 0 };
+    var tax = r.tax / s.weeks, ni = r.ni / s.weeks, pen = r.pen / s.weeks, net = pay - tax - ni - pen, keep = pay > 0 ? net / pay : 1;
+    function h(v, hours) { return hours > 0 ? money(v / hours) : "\u2014"; }
+    function row(label, v, cls) {
+      return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + '</td><td class="num">' + h(v, paidW) + '</td><td class="num realc">' + h(v, workedW) + '</td>' +
+        '<td class="num sep">' + money(v) + '</td><td class="num">' + money(v * s.weeks / 12) + '</td><td class="num">' + money(v * s.weeks) + '</td></tr>';
+    }
+    var diff = real == null ? 0 : real - paidRate;
+    var gap = paidW - workedW;
+    $("quickOut").innerHTML =
+      '<div class="qhead"><div><h2 style="margin-bottom:4px">Real hourly rate</h2><div class="big num">' + (real == null ? "\u2014" : money(real)) + '<small> /h</small></div>' +
+        (real == null ? '<div class="cap">Enter hours worked to see your real rate.</div>' : '<span class="delta ' + (diff > 0.005 ? "pos" : diff < -0.005 ? "neg" : "") + '">' +
+          (diff > 0.005 ? "+" + money(diff) + "/h above" : diff < -0.005 ? "\u2212" + money(-diff) + "/h below" : "Same as") + " your paid rate of " + money(paidRate) + '</span>') + '</div>' +
+        (gbp && real != null ? '<div><h2 style="margin-bottom:4px">After tax</h2><div class="big num" style="font-size:clamp(28px,6vw,40px)">' + money(real * keep) + '<small> /h real</small></div></div>' : '') +
+      '</div>' +
+      '<div class="scroll"><table><thead><tr><th></th><th>Paid hour</th><th>Real hour</th><th class="sep">Week</th><th>Month</th><th>Year</th></tr></thead><tbody>' +
+      row("Pay before tax", pay, gbp ? "" : "total") +
+      (gbp ? row("Income tax", -tax) + row(s.payType === "self" ? "Class 4 National Insurance" : "National Insurance", -ni) + (pen > 0 ? row(penLabel(), -pen) : "") + row(s.payType === "self" ? "Left after tax and NI" : "Take-home", net, "total") : "") +
+      '</tbody></table></div>' +
+      '<div class="explain">' + (q.shifts > 0 ? q.shifts + ' shift' + (q.shifts === 1 ? '' : 's') + ': ' : '') + '<b>' + hrs(paidW) + ' h</b> paid, <b>' + hrs(workedW) + ' h</b> worked' +
+        (Math.abs(gap) > 0.001 ? ' (' + hrs(Math.abs(gap)) + ' h ' + (gap > 0 ? 'paid but not worked' : 'worked but not paid') + ')' : '') + '.' +
+        (q.shifts > 0 ? ' Each shift pays <b>' + money(pay / q.shifts) + '</b>' + (gbp ? ', about <b>' + money(net / q.shifts) + '</b> after tax' : '') + '.' : '') +
+        (q.mult !== 1 ? ' Rate \u00d7 ' + hrs(q.mult) + ' = ' + money(q.rate * q.mult) + '/h.' : '') + '</div>' +
+      '<div class="fine">Month = week \u00d7 ' + s.weeks + ' \u00f7 12. Year = week \u00d7 ' + s.weeks + ' (your weeks per year, set under Defaults on the Log days tab).' + (gbp ? ' Tax assumes every working week is like this one, using 2026/27 rates for England, Wales and Northern Ireland, tax code 1257L, no ' + (pensionOn() ? '' : 'pension or ') + 'student loan.' : ' Tax is only estimated for GBP.') + penNote() + ' Not added to your logged days. <a href="#salary" class="taxlink">How tax is worked out</a>.</div>';
+  }
+  function quickInput() {
+    var o = { mode: $("q-mode").value === "total" ? "total" : "shift" };
+    Object.keys(QIDS).forEach(function (k) { var x = num($(QIDS[k]).value); o[k] = x >= 0 ? x : 0; });
+    o.shifts = Math.round(o.shifts);
+    state.settings.quick = o; renderQuick();
+    queueSettingsSave();
+  }
+  var SIDS = { hours: "s-hours", rate: "s-rate", weeks: "s-weeks", othours: "s-othours", otmult: "s-otmult", rows: "s-rows" };
+  function salary() {
+    var s = state.settings;
+    var c = Object.assign({ hours: s.weekHours, rate: s.rate, weeks: 52, othours: 12, otmult: s.overtime, basis: "month", rows: 5 }, s.salary || {});
+    if (!(c.weeks >= 1)) c.weeks = 52; c.weeks = Math.min(52, Math.round(c.weeks));
+    if (!(c.otmult > 0)) c.otmult = 1; if ([3, 5, 7, 10, 15].indexOf(c.rows) < 0) c.rows = 5; if (c.basis !== "week") c.basis = "month";
+    return c;
+  }
+  function fillSalary() {
+    var a = document.activeElement; if (a && a.id && a.id.indexOf("s-") === 0) return;
+    var c = salary(); Object.keys(SIDS).forEach(function (k) { $(SIDS[k]).value = c[k]; }); $("s-basis").value = c.basis;
+  }
+  // Which part of the yearly pay is taxed by income tax and by NI, after pension (same rules as payDeductions).
+  function taxedIncome(gross) {
+    var p = pension(), selfEmp = state.settings.payType === "self";
+    if (!pensionOn()) return { it: gross, ni: gross };
+    var base = p.basis === "all" ? gross : Math.min(Math.max(gross - 6240, 0), 50270 - 6240), c = base * p.pct / 100, t = penType();
+    if (t === "sacrifice") return { it: Math.max(0, gross - c), ni: Math.max(0, gross - c) };
+    if (t === "netpay") return { it: Math.max(0, gross - c), ni: gross };
+    return { it: gross, ni: gross };
+  }
+  var BAND_NAMES = ["tax-free", "the 20% basic rate", "the 40% higher rate", "the 60% zone", "the 45% additional rate"];
+  var BAND_CHIPS = ["", "into 20% band", "into 40% band", "into 60% zone", "into 45% band"];
+  function bandIndex(taxable) { return taxable <= 12570 ? 0 : taxable <= 50270 ? 1 : taxable <= 100000 ? 2 : taxable <= 125140 ? 3 : 4; }
+  function bandOfGross(gross) { return bandIndex(taxedIncome(gross).it); }
+  function renderTaxInfo() {
+    var box = $("taxinfo"), s = state.settings, selfEmp = s.payType === "self";
+    box.hidden = s.currency !== "GBP"; if (box.hidden) return;
+    var c = salary(), basicYear = c.hours * c.rate * c.weeks, shiftPay = c.othours * c.rate * c.otmult, perYear = c.basis === "week" ? c.weeks : 12, per = c.basis === "week" ? "week" : "month";
+    if (!(basicYear > 0)) { $("taxInfoBody").innerHTML = '<div class="empty">Enter your hours and rate above.</div>'; return; }
+    // pick list: basic pay, then each overtime row
+    var sel = $("s-taxview"), want = sel.value || "0", opts = "";
+    for (var n = 0; n <= c.rows; n++) opts += '<option value="' + n + '">' + (n === 0 ? "Basic pay" : "With " + n + " overtime shift" + (n === 1 ? "" : "s") + " a " + per) + '</option>';
+    if (sel.innerHTML !== opts) { sel.innerHTML = opts; }
+    sel.value = +want <= c.rows ? want : "0";
+    var n0 = +sel.value, g = basicYear + n0 * shiftPay * perYear, d = payDeductions(g), ti = taxedIncome(g);
+    // income tax bands
+    var x = ti.it, pa = Math.max(0, 12570 - Math.max(0, (x - 100000) / 2)), t = Math.max(0, x - pa);
+    var bands = [
+      ["Personal allowance", "\u00a30 to " + money0(pa), 0, Math.min(x, pa)],
+      ["Basic rate", money0(pa) + " to " + money0(pa + 37700), 0.20, Math.min(t, 37700)],
+      ["Higher rate", money0(pa + 37700) + " to \u00a3125,140", 0.40, Math.max(0, Math.min(t, 125140) - 37700)],
+      ["Additional rate", "over \u00a3125,140", 0.45, Math.max(0, t - 125140)]
+    ];
+    function money0(v) { return "\u00a3" + Math.round(v).toLocaleString("en-GB"); }
+    function bandRows(list) {
+      return list.map(function (b) {
+        var tax = b[3] * b[2];
+        return '<tr' + (b[3] > 0 ? '' : ' class="zero"') + '><td class="band">' + b[0] + ' <span style="color:var(--muted)">(' + b[1] + ')</span></td><td class="num">' + Math.round(b[2] * 100) + '%</td><td class="num">' + money(b[3]) + '</td><td class="num">' + money(tax) + '</td><td class="num">' + money(tax / 12) + '</td></tr>';
+      }).join("");
+    }
+    var itTotal = bands.reduce(function (a, b) { return a + b[3] * b[2]; }, 0);
+    var y = ti.ni, main = selfEmp ? 0.06 : 0.08;
+    var niBands = [["Below the threshold", "\u00a30 to \u00a312,570", 0, Math.min(y, 12570)], ["Main rate", "\u00a312,570 to \u00a350,270", main, Math.max(0, Math.min(y, 50270) - 12570)], ["Upper rate", "over \u00a350,270", 0.02, Math.max(0, y - 50270)]];
+    var niTotal = niBands.reduce(function (a, b) { return a + b[3] * b[2]; }, 0);
+    var head = '<thead><tr><th>Band</th><th>Rate</th><th>Your pay in it (year)</th><th>Tax (year)</th><th>Tax (month)</th></tr></thead>';
+    // where you are and what's next
+    var idx = bandIndex(x), all = d.tax + d.ni + d.pen, avg = g > 0 ? all / g : 0;
+    var up = payDeductions(g + 100), keep100 = 100 - ((up.tax + up.ni + up.pen) - all);
+    var next = "";
+    if (idx < 4) {
+      var lo = g, hi = g + 400000;
+      while (hi - lo > 0.005) { var mid = (lo + hi) / 2; if (bandOfGross(mid) > idx) hi = mid; else lo = mid; }
+      var gap = hi - g, shifts = shiftPay > 0 ? gap / (shiftPay * perYear) : null;
+      next = '<div>You are in <b style="font-family:inherit">' + BAND_NAMES[idx] + '</b>. You can earn another <b>' + money(gap) + '</b> a year (' + money(gap / 12) + ' a month' +
+        (shifts != null ? ', about ' + (Math.round(shifts * 10) / 10) + ' more overtime shift' + (Math.round(shifts * 10) / 10 === 1 ? '' : 's') + ' a ' + per : '') + ') before the next part of your pay is taxed at ' + BAND_NAMES[idx + 1] + '.</div>';
+    } else next = '<div>You are in <b style="font-family:inherit">' + BAND_NAMES[4] + '</b>, the top band.</div>';
+    $("taxInfoBody").innerHTML =
+      '<div class="lead">' +
+        '<div>Pay before tax: <b>' + money(g) + '</b> a year. Income tax <b>' + money(d.tax) + '</b>, National Insurance <b>' + money(d.ni) + '</b>' + (d.pen > 0 ? ', pension <b>' + money(d.pen) + '</b>' : '') + '. That is <b>' + (Math.round(avg * 1000) / 10) + '%</b> of your pay overall (your average rate).</div>' +
+        '<div>From your next \u00a3100 of pay you keep <b>' + money(keep100) + '</b>. That ' + (Math.round((100 - keep100) * 10) / 10) + '% is your marginal rate' + (d.pen > 0 ? ' (tax, NI and pension)' : '') + ': what extra hours and overtime are really taxed at.</div>' +
+        next +
+      '</div>' +
+      '<h4>Income tax</h4><div class="scroll"><table>' + head + '<tbody>' + bandRows(bands) +
+        '<tr class="total"><td>Total income tax</td><td></td><td class="num">' + money(x) + '</td><td class="num">' + money(itTotal) + '</td><td class="num">' + money(itTotal / 12) + '</td></tr></tbody></table></div>' +
+      (pa < 12570 ? '<div class="explain" style="margin-top:6px">Your tax-free allowance is cut to ' + money(pa) + ' because taxed pay is over \u00a3100,000.</div>' : '') +
+      (ti.it !== g ? '<div class="explain" style="margin-top:6px">Income tax is worked out on ' + money(ti.it) + ', which is your pay after your ' + PEN_TYPES[penType()] + ' pension.</div>' : '') +
+      '<h4>' + (selfEmp ? 'Class 4 National Insurance' : 'National Insurance') + '</h4><div class="scroll"><table>' + head.replace(/Tax \(/g, 'NI (') + '<tbody>' + bandRows(niBands) +
+        '<tr class="total"><td>Total National Insurance</td><td></td><td class="num">' + money(y) + '</td><td class="num">' + money(niTotal) + '</td><td class="num">' + money(niTotal / 12) + '</td></tr></tbody></table></div>' +
+      '<h4>Good to know</h4><ul>' +
+        '<li><b>Moving into a higher band only affects the pay above the line.</b> If you go \u00a31,000 over \u00a350,270, only that \u00a31,000 is taxed at 40%. Everything below it is taxed exactly as before. Earning more never leaves you with less take-home.</li>' +
+        '<li><b>That is why overtime can feel taxed harder.</b> Overtime sits on top of your normal pay, so it is taxed at your marginal rate (' + (Math.round((100 - keep100) * 10) / 10) + '% for you now), not your average rate (' + (Math.round(avg * 1000) / 10) + '%).</li>' +
+        '<li><b>The 60% zone.</b> Between \u00a3100,000 and \u00a3125,140 you lose \u00a31 of tax-free allowance for every \u00a32 you earn, so that slice is taxed at about 60%, or 62% with NI. Pension contributions through net pay or salary sacrifice can bring you back under \u00a3100,000.</li>' +
+        '<li><b>A big overtime month can look over-taxed on your payslip.</b> PAYE takes tax each payday as if that month\u2019s pay carried on all year. With a normal tax code (1257L) it is cumulative, so a quieter month later gets some back and it evens out over the tax year (6 April to 5 April).</li>' +
+        '<li><b>National Insurance</b> is ' + (selfEmp ? '6% (Class 4)' : '8%') + ' between \u00a312,570 and \u00a350,270 and 2% above, worked out on each pay period rather than across the year.</li>' +
+        '<li>These figures use 2026/27 rates for England, Wales and Northern Ireland and tax code 1257L. Scottish rates and student loans are not included.</li>' +
+      '</ul>';
+  }
+  function renderSalary() {
+    renderTaxInfo();
+    var c = salary(), s = state.settings, gbp = s.currency === "GBP", selfEmp = s.payType === "self";
+    var basicWeek = c.hours * c.rate, basicYear = basicWeek * c.weeks;
+    var shiftPay = c.othours * c.rate * c.otmult, perYear = c.basis === "week" ? c.weeks : 12;
+    // Whole-year tax, so every extra shift is taxed at the rate that actually applies to it.
+    function calc(n) { var g = basicYear + n * shiftPay * perYear, r = gbp ? payDeductions(g) : { tax: 0, ni: 0, pen: 0 }; return { g: g, tax: r.tax, ni: r.ni, pen: r.pen, contrib: r.contrib || 0, employer: r.employer || 0, net: g - r.tax - r.ni - r.pen }; }
+    if (!(basicYear > 0)) { $("salaryOut").innerHTML = '<div class="empty">Enter your hours and hourly rate to see your salary.</div>'; return; }
+    var b = calc(0), per = c.basis === "week" ? "week" : "month";
+    function brow(label, v, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + '</td><td class="num">' + money(v / c.weeks) + '</td><td class="num">' + money(v / 12) + '</td><td class="num">' + money(v) + '</td></tr>'; }
+    var basic = '<div class="scroll"><table style="min-width:420px"><thead><tr><th>Basic pay</th><th>Week</th><th>Month</th><th>Year</th></tr></thead><tbody>' +
+      brow("Before tax", b.g) + (gbp ? brow("Income tax", -b.tax) + brow(selfEmp ? "Class 4 National Insurance" : "National Insurance", -b.ni) + (b.pen > 0 ? brow(penLabel(), -b.pen) : "") + brow(selfEmp ? "Left after tax and NI" : "Take-home", b.net, "total") : "") + '</tbody></table></div>';
+    var rows = "";
+    for (var n = 0; n <= c.rows; n++) {
+      var x = calc(n), extra = x.net - b.net, shifts = n * perYear;
+      var gExtra = x.g - b.g;
+      var bi = gbp ? bandOfGross(x.g) : 0, prevBi = gbp && n > 0 ? bandOfGross(calc(n - 1).g) : bi;
+      rows += '<tr' + (n === 0 ? ' class="cur"' : '') + '><td>' + (n === 0 ? "None (basic)" : n + " a " + per) + (n > 0 && bi > prevBi ? '<span class="chip" title="Part of this pay is taxed at ' + BAND_NAMES[bi] + '">' + BAND_CHIPS[bi] + '</span>' : '') + '</td>' +
+        // before tax
+        '<td class="num sep">' + money(x.g / 12) + '</td><td class="num">' + money(x.g) + '</td><td class="num">' + (n === 0 ? "\u2014" : "+" + money(gExtra / 12)) + '</td>' +
+        (gbp ?
+          // deductions, then after tax
+          '<td class="num sep">' + money(-(x.tax + x.ni + x.pen) / 12) + '</td>' +
+          '<td class="num sep"><b>' + money(x.net / 12) + '</b></td><td class="num">' + money(x.net) + '</td><td class="num pos">' + (n === 0 ? "\u2014" : "+" + money(extra / 12)) + '</td>' +
+          '<td class="num">' + (n === 0 ? "\u2014" : money(extra / shifts)) + '</td>'
+          : '') + '</tr>';
+    }
+    var one = calc(1), keepOne = gbp ? (one.net - b.net) / perYear : shiftPay;
+    var penLine = "";
+    if (gbp && pensionOn()) {
+      var noPen = payDeductions(b.g, true), cost = (b.g - noPen.tax - noPen.ni) - b.net, ras = penType() === "ras";
+      penLine = '<div class="explain">Into your pension each month: <b>' + money(b.contrib / 12) + '</b> from you' +
+        (ras ? ' (you pay ' + money(b.pen / 12) + ' and the government adds ' + money((b.contrib - b.pen) / 12) + ')' : '') +
+        (b.employer > 0 ? ' plus <b>' + money(b.employer / 12) + '</b> from your employer' : '') + ' = <b>' + money((b.contrib + b.employer) / 12) + '</b>. ' +
+        'Because of tax relief it only lowers your take-home by <b>' + money(cost / 12) + '</b> a month.' +
+        (ras && b.g > 50270 ? ' Higher-rate taxpayers can claim extra relief through Self Assessment, which is not included here.' : '') + '</div>';
+    }
+    $("salaryOut").innerHTML = basic + penLine +
+      '<h3>With overtime</h3>' +
+      '<div class="explain" style="margin:0 0 10px">Overtime pays <b>' + money(c.rate * c.otmult) + '/h</b> (' + money(c.rate) + ' \u00d7 ' + hrs(c.otmult) + '), so one ' + hrs(c.othours) + ' h shift is <b>' + money(shiftPay) + '</b> before tax' +
+        (gbp ? ' and you keep about <b>' + money(keepOne) + '</b> of it.' : '.') + '</div>' +
+      '<div class="scroll ot"><table><thead>' +
+        '<tr><th></th><th class="grp sep" colspan="3">Before tax</th>' + (gbp ? '<th class="grp sep">Deductions</th><th class="grp sep" colspan="4">After tax</th>' : '') + '</tr>' +
+        '<tr><th>Overtime shifts</th><th class="sep">Month</th><th>Year</th><th>Extra / month</th>' +
+        (gbp ? '<th class="sep">' + (pensionOn() ? 'Tax, NI &amp; pension' : 'Tax &amp; NI') + ' / month</th><th class="sep">Month</th><th>Year</th><th>Extra / month</th><th>Kept per shift</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="fine">Week = year \u00f7 ' + c.weeks + ' paid weeks. Month = year \u00f7 12. Overtime shifts ' + (per === "week" ? "per week happen in each of your " + c.weeks + " paid weeks" : "per month happen every month") + '. ' +
+        (gbp ? '"Kept per shift" is the extra take-home divided by the overtime shifts in that row, so it is the average each shift adds after income tax, ' + (selfEmp ? "Class 4 " : "") + 'National Insurance' + (pensionOn() ? ' and pension' : '') + '. It drops when overtime pushes you into a higher band. Uses 2026/27 rates for England, Wales and Northern Ireland, tax code 1257L, no ' + (pensionOn() ? '' : 'pension or ') + 'student loan. Pay type is set under Defaults on the Log days tab.' + penNote() + ' <a href="#salary" class="taxlink">How your tax is worked out</a>.' : 'Tax is only estimated for GBP.') + '</div>';
+  }
+  function fillPension() {
+    var a = document.activeElement; if (a && a.id && a.id.indexOf("pn-") === 0) return;
+    var p = pension(); $("pn-pct").value = p.pct; $("pn-emp").value = p.employer; $("pn-type").value = p.type; $("pn-basis").value = p.basis;
+    $("pn-type").disabled = state.settings.payType === "self";
+    $("pn-type").title = state.settings.payType === "self" ? "Self-employed pensions are relief at source" : "";
+  }
+  function pensionInput() {
+    var x = num($("pn-pct").value), e = num($("pn-emp").value);
+    state.settings.pension = { pct: x >= 0 ? Math.min(100, x) : 0, employer: e >= 0 ? Math.min(100, e) : 0, type: PEN_TYPES[$("pn-type").value] ? $("pn-type").value : "ras", basis: $("pn-basis").value === "all" ? "all" : "qualifying" };
+    render(); queueSettingsSave();
+  }
+  function salaryInput() {
+    var o = { basis: $("s-basis").value === "week" ? "week" : "month" };
+    Object.keys(SIDS).forEach(function (k) { var x = num($(SIDS[k]).value); o[k] = x >= 0 ? x : 0; });
+    state.settings.salary = o; renderSalary(); queueSettingsSave();
+  }
+  /* ---------- Pay day ---------- */
+  function payday() {
+    var s = state.settings, d = Object.assign({ cutoff: 20, payDay: 28, payMonth: "same", weekend: true, xshifts: 0, xhours: 12, xrate: "" }, s.payday || {});
+    if (!Array.isArray(d.rates) || !d.rates.length) d.rates = [{ name: "Contract", rate: 13.49 }, { name: "Class 2", rate: 17.13 }];
+    d.rates = d.rates.map(function (r) { return { name: r.name, rate: r.rate }; });
+    d.cutoff = Math.min(31, Math.max(1, Math.round(d.cutoff) || 20)); d.payDay = Math.min(31, Math.max(1, Math.round(d.payDay) || 28));
+    if (d.payMonth !== "next") d.payMonth = "same"; d.weekend = d.weekend !== false;
+    d.xshifts = Math.max(0, Math.round(d.xshifts) || 0); if (!(d.xhours >= 0)) d.xhours = 12;
+    return d;
+  }
+  function savePayday(d) { state.settings.payday = d; queueSettingsSave(); }
+  // Fill a rate-type picker. pickFirst: choose the first rate (and, on the log form, set the rate box to it).
+  function fillRateType(id, name, pickFirst, rateVal) {
+    var el = $(id), rates = payday().rates;
+    el.innerHTML = rates.map(function (r, i) { return '<option value="' + i + '">' + esc(r.name) + ' (' + money(r.rate) + ')</option>'; }).join("") + (id === "pd-xrate" || id === "ps-type" ? "" : '<option value="other">Other rate</option>');
+    var idx = -1;
+    if (pickFirst) idx = 0;
+    else rates.forEach(function (r, i) { if (idx < 0 && r.name === name && (rateVal == null || Math.abs(r.rate - rateVal) < 0.0001)) idx = i; });
+    el.value = idx >= 0 ? String(idx) : (id === "pd-xrate" || id === "ps-type" ? "0" : "other");
+    if (pickFirst && id === "f-ratetype" && rates[0]) $("f-rate").value = rates[0].rate;
+  }
+  function chosenRateName(id, rateVal) {
+    var v = $(id).value; if (v === "other") return "";
+    var r = payday().rates[+v]; return r && Math.abs(r.rate - rateVal) < 0.0001 ? r.name : "";
+  }
+  function dim(y, m) { return new Date(y, m + 1, 0).getDate(); }
+  function cutoffOf(y, m, d) { var x = new Date(y, m, 1); return new Date(x.getFullYear(), x.getMonth(), Math.min(d.cutoff, dim(x.getFullYear(), x.getMonth()))); }
+  // Pay period offset 0 = the one that contains today.
+  function payPeriod(offset) {
+    var d = payday(), t = parse(todayStr()), y = t.getFullYear(), m = t.getMonth();
+    if (t > cutoffOf(y, m, d)) m++;
+    m += offset;
+    var end = cutoffOf(y, m, d), prevEnd = cutoffOf(y, m - 1, d), start = new Date(prevEnd.getFullYear(), prevEnd.getMonth(), prevEnd.getDate() + 1);
+    var pm = new Date(end.getFullYear(), end.getMonth() + (d.payMonth === "next" ? 1 : 0), 1);
+    var pay = new Date(pm.getFullYear(), pm.getMonth(), Math.min(d.payDay, dim(pm.getFullYear(), pm.getMonth())));
+    var moved = false;
+    if (d.weekend && (pay.getDay() === 6 || pay.getDay() === 0)) { pay.setDate(pay.getDate() - (pay.getDay() === 6 ? 1 : 2)); moved = true; }
+    return { start: fmt(start), end: fmt(end), pay: fmt(pay), moved: moved };
+  }
+  function longDate(s) { var d = parse(s); return DOW[d.getDay()] + " " + nice(s, true); }
+  function renderPayday() {
+    var d = payday(), per = payPeriod(state.payOffset || 0), today = todayStr(), gbp = state.settings.currency === "GBP";
+    $("pd-period").textContent = nice(per.start, parse(per.start).getFullYear() !== parse(per.end).getFullYear()) + " – " + nice(per.end, true);
+    var list = Object.keys(state.entries).sort().filter(function (k) { return k >= per.start && k <= per.end; }).map(function (k) { return state.entries[k]; });
+    var groups = {}, order = [], worked = 0, ahead = 0, hoursPaid = 0, hoursWorked = 0;
+    list.forEach(function (e) {
+      var m = e.mult || 1, pay = e.paid * e.rate * m, key = (e.rateName || "Other rate") + "|" + e.rate + "|" + m;
+      if (!groups[key]) { groups[key] = { name: e.rateName || "Other rate", rate: e.rate, mult: m, shifts: 0, hours: 0, pay: 0 }; order.push(key); }
+      var g = groups[key]; g.shifts++; g.hours += e.paid; g.pay += pay;
+      if (e.date > today) ahead += pay; else worked += pay;
+      hoursPaid += e.paid; hoursWorked += e.worked;
+    });
+    var xi = 0; d.rates.forEach(function (r, i) { if (r.name === d.xrate) xi = i; });
+    var xr = d.rates[xi], live = per.end >= today, extra = live && xr ? d.xshifts * d.xhours * xr.rate : 0, xh = extra > 0 ? d.xshifts * d.xhours : 0;
+    var gross = worked + ahead + extra;
+    var r = gbp ? payDeductions(gross * 12) : { tax: 0, ni: 0, pen: 0 }, tax = r.tax / 12, ni = r.ni / 12, pen = r.pen / 12, net = gross - tax - ni - pen;
+    var days = dayDiff(today, per.pay);
+    var when = days > 0 ? "in " + days + " day" + (days === 1 ? "" : "s") : days === 0 ? "today" : Math.abs(days) + " day" + (Math.abs(days) === 1 ? "" : "s") + " ago";
+    var rows = order.map(function (k) { var g = groups[k]; return '<tr><td>' + esc(g.name) + (g.mult !== 1 ? ' ×' + hrs(g.mult) : '') + '</td><td class="num">' + g.shifts + '</td><td class="num">' + hrs(g.hours) + '</td><td class="num">' + money(g.rate * g.mult) + '</td><td class="num">' + money(g.pay) + '</td></tr>'; }).join("");
+    if (extra > 0) rows += '<tr class="sub"><td>Not booked yet: ' + esc(xr.name) + '</td><td class="num">' + d.xshifts + '</td><td class="num">' + hrs(xh) + '</td><td class="num">' + money(xr.rate) + '</td><td class="num">' + money(extra) + '</td></tr>';
+    var shifts = list.map(function (e) {
+      var m = e.mult || 1;
+      return '<tr' + (e.date > today ? ' class="ahead"' : '') + '><td>' + longDate(e.date) + (e.date > today ? ' <span class="ratetag" style="display:inline">booked</span>' : '') + '</td><td>' + esc(e.rateName || "Other rate") + (m !== 1 ? ' ×' + hrs(m) : '') + '</td><td class="num">' + hrs(e.paid) + '</td><td class="num">' + money(e.rate * m) + '</td><td class="num">' + money(e.paid * e.rate * m) + '</td></tr>';
+    }).join("");
+    function drow(label, v, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + '</td><td class="num">' + money(v) + '</td></tr>'; }
+    var selfEmp = state.settings.payType === "self";
+    $("pdOut").innerHTML =
+      '<div class="pdhead"><div><h2 style="margin-bottom:4px">' + (gbp ? 'Expected take-home' : 'Expected pay') + '</h2><div class="big num">' + money(gbp ? net : gross) + '</div>' +
+        (gbp ? '<div class="pdwhen"><b class="num">' + money(gross) + '</b> before tax</div>' : '') + '</div>' +
+        '<div class="pdwhen">Paid <b>' + longDate(per.pay) + '</b> (' + when + ')' + (per.moved ? '<br>moved to the Friday before the weekend' : '') + '<br>Cut-off <b>' + longDate(per.end) + '</b></div></div>' +
+      '<div class="stats">' + stat("Worked so far", money(worked)) + stat("Booked ahead", money(ahead)) + stat("Shifts", list.length + (extra > 0 ? " + " + d.xshifts + " expected" : "")) + stat("Hours paid", hrs(hoursPaid + xh)) + '</div>' +
+      (list.length || extra > 0 ?
+        '<h3>By rate</h3><div class="scroll"><table><thead><tr><th>Rate type</th><th>Shifts</th><th>Hours paid</th><th>Rate</th><th>Pay</th></tr></thead><tbody>' + rows +
+          '<tr class="total"><td>Total before tax</td><td></td><td class="num">' + hrs(hoursPaid + xh) + '</td><td></td><td class="num">' + money(gross) + '</td></tr></tbody></table></div>' +
+        (gbp ? '<h3>Deductions</h3><div class="scroll"><table style="min-width:300px"><tbody>' + drow("Pay before tax", gross) + drow("Income tax", -tax) + drow(selfEmp ? "Class 4 National Insurance" : "National Insurance", -ni) + (pen > 0 ? drow(penLabel(), -pen) : "") + drow(selfEmp ? "Left after tax and NI" : "Take-home", net, "total") + '</tbody></table></div>' : '') +
+        (list.length ? '<h3>Shifts in this period</h3><div class="scroll"><table><thead><tr><th>Date</th><th>Rate type</th><th>Hours paid</th><th>Rate</th><th>Pay</th></tr></thead><tbody>' + shifts + '</tbody></table></div>' : '')
+        : '<div class="empty" style="margin-top:12px">No shifts logged between ' + nice(per.start, true) + ' and ' + nice(per.end, true) + ' yet. Add one below, or on the Log days tab.</div>') +
+      '<div class="fine" style="margin-top:10px">' + (gbp ? 'Tax is estimated as if every month paid like this one (PAYE with tax code 1257L, 2026/27 rates for England, Wales and Northern Ireland). A month with more or fewer shifts than usual can be taxed a little differently on the real payslip, and it evens out over the tax year.' + penNote() + ' <a href="#salary" class="taxlink">How tax is worked out</a>.' : 'Tax is only estimated for GBP.') +
+        (!live && d.xshifts > 0 ? ' Shifts not booked yet only count towards a period that has not reached its cut-off.' : '') +
+        (hoursWorked > 0 && Math.abs(hoursWorked - hoursPaid) > 0.001 ? ' You worked ' + hrs(hoursWorked) + ' h for ' + hrs(hoursPaid) + ' h paid in logged shifts, a real rate of ' + money((worked + ahead) / hoursWorked) + '/h.' : '') + '</div>';
+    renderPsPreview();
+  }
+  function fillPayday() {
+    var a = document.activeElement, d = payday();
+    if (!(a && a.id && a.id.indexOf("pd-") === 0)) {
+      $("pd-cutoff").value = d.cutoff; $("pd-payday").value = d.payDay; $("pd-month").value = d.payMonth; $("pd-weekend").checked = d.weekend;
+      $("pd-xshifts").value = d.xshifts; $("pd-xhours").value = d.xhours;
+      var xi = 0; d.rates.forEach(function (r, i) { if (r.name === d.xrate) xi = i; });
+      fillRateType("pd-xrate", null, false); $("pd-xrate").value = String(xi);
+    }
+    if (!(a && a.closest && a.closest("#pd-rates"))) {
+      $("pd-rates").innerHTML = d.rates.map(function (r, i) {
+        return '<div class="raterow"><input type="text" data-rname="' + i + '" value="' + esc(r.name) + '" aria-label="Rate name" maxlength="40"><input type="number" data-rval="' + i + '" value="' + r.rate + '" step="0.01" min="0" inputmode="decimal" aria-label="Hourly rate for ' + esc(r.name) + '"><button type="button" class="quiet danger" data-rdel="' + i + '"' + (d.rates.length === 1 ? ' disabled' : '') + '>Remove</button></div>';
+      }).join("");
+    }
+    if (!(a && a.id && a.id.indexOf("ps-") === 0)) {
+      if (!$("ps-date").value) $("ps-date").value = todayStr();
+      var keep = $("ps-type").value; fillRateType("ps-type", null, true); if (keep && $("ps-type").querySelector('option[value="' + keep + '"]')) $("ps-type").value = keep;
+      if (!$("ps-paid").value) $("ps-paid").value = state.settings.paidHours;
+      if (!$("ps-worked").value) $("ps-worked").value = state.settings.paidHours;
+      if (!$("ps-mult").value) $("ps-mult").value = 1;
+    }
+    if (!(a && a.id === "f-ratetype") && !state.editing && !state.formDirty) {
+      var cur = $("f-ratetype").value; fillRateType("f-ratetype", null, true);
+      if (cur && cur !== "other" && $("f-ratetype").querySelector('option[value="' + cur + '"]')) { $("f-ratetype").value = cur; var rr = payday().rates[+cur]; if (rr) $("f-rate").value = rr.rate; }
+    }
+  }
+  function paydayInput() {
+    var d = payday(), cut = num($("pd-cutoff").value), pdy = num($("pd-payday").value), xs = num($("pd-xshifts").value), xh = num($("pd-xhours").value);
+    d.cutoff = cut >= 1 ? Math.min(31, Math.round(cut)) : d.cutoff; d.payDay = pdy >= 1 ? Math.min(31, Math.round(pdy)) : d.payDay;
+    d.payMonth = $("pd-month").value === "next" ? "next" : "same"; d.weekend = $("pd-weekend").checked;
+    d.xshifts = xs >= 0 ? Math.round(xs) : 0; d.xhours = xh >= 0 ? xh : 0;
+    var xr = d.rates[+$("pd-xrate").value]; d.xrate = xr ? xr.name : "";
+    savePayday(d); renderPayday();
+  }
+  function ratesInput(ev) {
+    var d = payday(), t = ev.target, i;
+    if (t.hasAttribute("data-rname")) { i = +t.getAttribute("data-rname"); d.rates[i].name = t.value.slice(0, 40) || "Rate " + (i + 1); }
+    else if (t.hasAttribute("data-rval")) { i = +t.getAttribute("data-rval"); var v = num(t.value); if (v >= 0) d.rates[i].rate = v; }
+    else return;
+    savePayday(d); refreshRatePickers(); renderPayday();
+  }
+  function refreshRatePickers() {
+    ["ps-type", "pd-xrate"].forEach(function (id) { var cur = $(id).value; fillRateType(id, null, id === "ps-type"); if ($(id).querySelector('option[value="' + cur + '"]')) $(id).value = cur; });
+    var cur = $("f-ratetype").value; fillRateType("f-ratetype", null, false); $("f-ratetype").value = $("f-ratetype").querySelector('option[value="' + cur + '"]') ? cur : "other";
+  }
+  function renderPsPreview() {
+    var r = payday().rates[+$("ps-type").value], p = num($("ps-paid").value), m = num($("ps-mult").value) || 1;
+    $("ps-preview").textContent = r && p > 0 ? "This shift: " + money(p * r.rate * m) + " before tax" : "";
+  }
+  var TABS = ["log", "payday", "week", "salary", "planner", "fuel"];
+  function showTab(name, scroll) {
+    if (TABS.indexOf(name) < 0) name = "log";
+    TABS.forEach(function (t) {
+      var on = t === name, b = document.querySelector('[data-tabbtn="' + t + '"]');
+      $("tab-" + t).hidden = !on; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
+    });
+    try { localStorage.setItem("realrate:tab", name); } catch (e) {}
+    if (scroll) window.scrollTo(0, 0);
+  }
+  function stat(k, v) { return '<div class="stat"><div class="k">' + k + '</div><div class="v num">' + v + '</div></div>'; }
+
+  function renderChart() {
+    var r = range(), list = inRange(r), body = $("chartBody"), groups = [], monthly = dayDiff(r[0], r[1]) > 62;
+    $("chartTitle").textContent = (monthly ? "Real rate by month" : "Real rate by day") + (isAfter() ? " (after tax)" : "");
+    if (!list.length) { body.innerHTML = '<div class="empty">The chart appears once you have logged days.</div>'; return; }
+    var map = {}, order = [];
+    list.forEach(function (e) {
+      var key = monthly ? e.date.slice(0, 7) : e.date;
+      if (!map[key]) { map[key] = []; order.push(key); }
+      map[key].push(e);
+    });
+    order.forEach(function (k) {
+      var t = sum(map[k]), d = parse(monthly ? k + "-01" : k);
+      groups.push({ key: k, t: t, tick: monthly ? MON[d.getMonth()] : (list.length > 14 ? String(d.getDate()) : DOW[d.getDay()] + " " + d.getDate()) });
+    });
+    var max = 0;
+    groups.forEach(function (g) { if (g.t.real != null) max = Math.max(max, g.t.real, g.t.nominal); });
+    if (max <= 0) { body.innerHTML = '<div class="empty">No hours worked yet, so there is no rate to chart.</div>'; return; }
+    var H = 118, total = sum(list), k = keepFactor(total.baseNominal), nomY = total.nominal != null ? Math.round(total.nominal / max * H) : null;
+    var cols = groups.map(function (g) {
+      var h = g.t.real == null ? 0 : Math.max(2, Math.round(g.t.real / max * H));
+      var below = g.t.real != null && g.t.real < g.t.nominal - 0.005;
+      var tip = g.t.real == null ? "No hours worked" : money(g.t.real * k) + "/h real, " + money(g.t.nominal * k) + "/h paid";
+      return '<div class="col' + (below ? " below" : "") + '" title="' + esc(tip) + '"><div class="bar" style="height:' + h + 'px"></div><div class="tick">' + g.tick + '</div></div>';
+    }).join("");
+    body.innerHTML = '<div class="chartbox"><div class="chart">' + cols + '</div>' +
+      (nomY != null ? '<div class="nomline" style="bottom:' + (nomY + 22) + 'px"></div>' : "") + '</div>' +
+      '<div class="legend"><span><i></i>Real rate</span><span><i class="l"></i>Below paid rate</span><span><i class="n"></i>Paid rate (' + money((total.nominal || 0) * k) + ')</span><span class="num">Top of chart ' + money(max * k) + '</span></div>';
+  }
+
+  function stepper(e, f) {
+    var what = f === "worked" ? "hours worked" : "hours paid", d = e.date;
+    return '<span class="stepper"><span class="num">' + hrs(e[f]) + '</span><span class="arrows">' +
+      '<button type="button" class="quiet" data-step="' + d + '|' + f + '|1" aria-label="Increase ' + what + ' for ' + d + '">&#9650;</button>' +
+      '<button type="button" class="quiet" data-step="' + d + '|' + f + '|-1" aria-label="Decrease ' + what + ' for ' + d + '">&#9660;</button></span></span>';
+  }
+  function renderLog() {
+    var r = range(), list = inRange(r), el = $("log"), k = keepFactor(sum(list).baseNominal), after = isAfter();
+    $("logTitle").textContent = "Days in this period";
+    $("whatifBtn").textContent = $("whatif").hidden ? "What if I was paid a different rate?" : "Close what-if";
+    if (!list.length) { el.innerHTML = '<div class="empty">Nothing logged for ' + (state.mode === "custom" ? "these dates" : "this period") + ".</div>"; return; }
+    var rows = list.slice().reverse().map(function (e) {
+      var m = e.mult || 1, gross = e.paid * e.rate * m, pay = gross * k, real = e.worked > 0 ? pay / e.worked : null, d = parse(e.date);
+      return '<tr class="' + (state.editing === e.date ? "editing" : "") + '"><td class="dt">' + DOW[d.getDay()] + " " + nice(e.date, true) + "</td>" +
+        '<td data-label="Worked">' + stepper(e, "worked") + '</td><td data-label="Paid">' + stepper(e, "paid") + '</td><td class="num" data-label="Rate">' + money(e.rate) + (e.rateName ? '<span class="ratetag">' + esc(e.rateName) + '</span>' : '') + (m !== 1 ? ' <small style="color:var(--muted)">&times;' + m + ' = ' + money(e.rate * m) + '/h</small>' : '') + '</td>' +
+        (after ? '<td class="num" data-label="Pay">' + money(gross) + '</td>' : '') +
+        '<td class="num" data-label="' + (after ? "Take-home" : "Pay") + '">' + money(pay) + '</td>' +
+        (after ? '<td class="num" data-label="Real rate">' + (e.worked > 0 ? money(gross / e.worked) : "—") + '</td>' : '') +
+        '<td class="num" data-label="' + (after ? "Real rate after tax" : "Real rate") + '"><b>' + (real == null ? "—" : money(real)) + '</b></td>' +
+        '<td class="act"><button class="quiet" data-copy="' + e.date + '|-1" title="Copy this day to the day before" aria-label="Copy to the day before">&larr; Copy</button><button class="quiet" data-copy="' + e.date + '|1" title="Copy this day to the day after" aria-label="Copy to the day after">Copy &rarr;</button><button class="quiet" data-edit="' + e.date + '">Edit</button><button class="quiet danger" data-del="' + e.date + '">' + (state.confirmDel === e.date ? "Sure?" : "Delete") + '</button></td></tr>';
+    }).join("");
+    el.innerHTML = '<div class="scroll"><table' + (after ? ' style="min-width:900px"' : '') + '><thead><tr><th>Date</th><th>Worked</th><th>Paid</th><th>Rate</th>' + (after ? '<th>Pay</th><th>Take-home</th><th>Real rate</th><th>Real rate after tax</th>' : '<th>Pay</th><th>Real rate</th>') + '<th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  function renderStatus() {
+    var s = $("status");
+    if (state.error) s.textContent = state.error;
+    else if (state.note) s.textContent = state.note;
+    else if (!state.loaded) s.textContent = "Loading…";
+    else s.textContent = state.storage === "local" ? "Saved in this browser only" : "Saved to your account";
+  }
+  function render() { renderPicker(); renderSummary(); renderChart(); renderLog(); renderStatus(); renderPreview(); renderPlanner(); renderFuel(); renderQuick(); renderSalary(); renderPayday(); }
+
+  /* ---------- form ---------- */
+  function fillFormDefaults() {
+    $("f-date").value = state.mode === "day" ? state.anchor : todayStr();
+    $("f-worked").value = "";
+    $("f-paid").value = state.settings.paidHours;
+    $("f-rate").value = state.settings.rate;
+    fillRateType("f-ratetype", null, true);
+    fillMult(1);
+    $("d-rate").value = state.settings.rate;
+    $("d-paid").value = state.settings.paidHours;
+    $("d-cur").value = state.settings.currency;
+    $("d-hpw").value = state.settings.weekHours;
+    $("d-ot").value = state.settings.overtime;
+    $("d-weeks").value = state.settings.weeks;
+    $("d-type").value = state.settings.payType;
+    state.formDirty = false; state.confirmReplace = null;
+    $("formTitle").textContent = "Log a day";
+    $("save").textContent = "Save day";
+    $("cancel").hidden = true;
+  }
+  function renderPreview() {
+    var w = num($("f-worked").value), p = num($("f-paid").value), r = num($("f-rate").value), m = getMult();
+    $("preview").textContent = (w > 0 && p >= 0 && r >= 0) ? "This day: " + (m !== 1 ? "overtime rate " + money(r * m) + "/h, " : "") + money(p * r * m * keepFactor(r)) + (isAfter() ? " take-home, " : " earned, ") + money(p * r * m * keepFactor(r) / w) + "/h real" : "";
+  }
+  function startEdit(date) {
+    var e = state.entries[date]; if (!e) return;
+    state.editing = date;
+    $("f-date").value = e.date; $("f-worked").value = e.worked; $("f-paid").value = e.paid; $("f-rate").value = e.rate;
+    fillRateType("f-ratetype", e.rateName || "", false, e.rate);
+    fillMult(e.mult || 1);
+    $("formTitle").textContent = "Edit day";
+    $("save").textContent = "Update day";
+    $("cancel").hidden = false;
+    renderPreview(); renderLog();
+    $("form").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  function getMult() {
+    var v = $("f-mult").value === "custom" ? num($("f-mult-x").value) : num($("f-mult").value);
+    return v > 0 ? v : 1;
+  }
+  function fillMult(sel) {
+    var ot = state.settings.overtime, vals = [1], el = $("f-mult");
+    if (ot !== 1) vals.push(ot);
+    if (sel && vals.indexOf(sel) < 0) vals.push(sel);
+    el.innerHTML = vals.map(function (v) {
+      return '<option value="' + v + '">' + (v === 1 ? "Normal (1×)" : v === ot ? "Overtime (" + v + "×)" : "Other (" + v + "×)") + "</option>";
+    }).join("");
+    el.innerHTML += '<option value="custom">Custom…</option>';
+    el.value = String(sel || 1);
+    $("f-mult-x").hidden = true; $("f-mult-x").value = "";
+  }
+  var saveTimers = {};
+  function stepHours(arg) {
+    var p = arg.split("|"), e = state.entries[p[0]]; if (!e) return;
+    e[p[1]] = Math.min(24, Math.max(0, Math.round((e[p[1]] + 0.25 * (+p[2])) * 100) / 100));
+    render();
+    var b = document.querySelector('[data-step="' + arg + '"]'); if (b) b.focus();
+    clearTimeout(saveTimers[p[0]]);
+    var d = p[0], tok = (state.dirty[d] || 0) + 1;
+    state.dirty[d] = tok;
+    saveTimers[d] = setTimeout(function () {
+      var cur = state.entries[d];
+      function done() { if (state.dirty[d] === tok) delete state.dirty[d]; }
+      if (!cur) { done(); return; }
+      persist(store.saveEntry(cur).then(done, function (e) { done(); throw e; }));
+    }, 500);
+  }
+  var noteTimer, delTimer;
+  function flash(msg) { state.note = msg; renderStatus(); clearTimeout(noteTimer); noteTimer = setTimeout(function () { state.note = ""; renderStatus(); }, 4000); }
+  function copyDay(arg) {
+    var p = arg.split("|"), src = state.entries[p[0]]; if (!src) return;
+    var target = addDays(p[0], +p[1]), td = parse(target), label = DOW[td.getDay()] + " " + nice(target, true);
+    if (state.entries[target]) { flash(label + " already has an entry. Edit or delete it first."); return; }
+    var e = { date: target, worked: src.worked, paid: src.paid, rate: src.rate, mult: src.mult || 1, rateName: src.rateName || "" };
+    state.entries[target] = e; render(); flash("Copied to " + label);
+    persist(store.saveEntry(e));
+  }
+  function stopEdit() { state.editing = null; fillFormDefaults(); renderPreview(); renderLog(); }
+
+  /* ---------- sliders and nudge buttons ---------- */
+  // id: [slider min, slider max, slider step, nudge step]. Sliders stretch if a typed value is outside the range.
+  var RANGES = {
+    "f-worked": [0, 24, 0.25, 0.25], "f-paid": [0, 24, 0.25, 0.25], "f-rate": [0, 50, 0.01, 0.01], "f-mult-x": [1, 3, 0.05, 0.05],
+    "d-rate": [0, 50, 0.01, 0.01], "d-paid": [0, 24, 0.25, 0.25], "d-hpw": [1, 80, 0.25, 0.25], "d-weeks": [1, 52, 1, 1], "d-ot": [1, 3, 0.05, 0.05],
+    "wi-rate": [0, 50, 0.01, 0.01],
+    "p-paid": [0, 80, 0.25, 0.25], "p-worked": [0, 80, 0.25, 0.25], "p-rate": [0, 50, 0.01, 0.01], "p-otpaid": [0, 24, 0.25, 0.25], "p-otworked": [0, 24, 0.25, 0.25], "p-otmult": [1, 3, 0.05, 0.05], "p-ottimes": [0, 20, 1, 1],
+    "q-shifts": [0, 7, 1, 1], "q-paid": [0, 24, 0.25, 0.25], "q-worked": [0, 24, 0.25, 0.25], "q-rate": [0, 50, 0.01, 0.01], "q-mult": [1, 3, 0.05, 0.05],
+    "s-hours": [0, 80, 0.25, 0.25], "s-rate": [0, 50, 0.01, 0.01], "s-weeks": [1, 52, 1, 1], "s-othours": [0, 24, 0.25, 0.25], "s-otmult": [1, 3, 0.05, 0.05],
+    "pn-pct": [0, 20, 0.5, 0.5], "pn-emp": [0, 20, 0.5, 0.5],
+    "pd-cutoff": [1, 31, 1, 1], "pd-payday": [1, 31, 1, 1], "pd-xshifts": [0, 20, 1, 1], "pd-xhours": [0, 24, 0.25, 0.25],
+    "ps-paid": [0, 24, 0.25, 0.25], "ps-worked": [0, 24, 0.25, 0.25], "ps-mult": [1, 3, 0.05, 0.05],
+    "fu-mpg": [1, 80, 0.1, 0.1], "fu-dist": [0, 600, 1, 1], "fu-shifts": [0, 7, 1, 1], "fu-price": [100, 250, 0.1, 0.1], "fu-step": [0.5, 10, 0.5, 0.5], "fu-pstep": [0.5, 20, 0.5, 0.5]
+  };
+  function decimals(step) { var t = String(step); return t.indexOf(".") < 0 ? 0 : t.length - t.indexOf(".") - 1; }
+  function enhanceNumbers() {
+    var desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+    Object.keys(RANGES).forEach(function (id) {
+      var inp = $(id); if (!inp || inp.type !== "number") return;
+      var cfg = RANGES[id], dec = Math.max(decimals(cfg[2]), decimals(cfg[3]));
+      var wrap = document.createElement("span"); wrap.className = "numctl";
+      var minus = document.createElement("button"), plus = document.createElement("button"), range = document.createElement("input");
+      minus.type = plus.type = "button"; minus.className = plus.className = "nudge"; minus.tabIndex = plus.tabIndex = -1;
+      minus.textContent = "\u2212"; plus.textContent = "+";
+      var name = (inp.closest("label") ? inp.closest("label").textContent : id).trim();
+      minus.setAttribute("aria-label", "Decrease " + name); plus.setAttribute("aria-label", "Increase " + name);
+      range.type = "range"; range.min = cfg[0]; range.max = cfg[1]; range.step = cfg[2]; range.tabIndex = -1; range.setAttribute("aria-hidden", "true");
+      inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(minus); wrap.appendChild(inp); wrap.appendChild(plus); wrap.appendChild(range);
+      wrap.hidden = inp.hidden;
+      new MutationObserver(function () { wrap.hidden = inp.hidden; }).observe(inp, { attributes: true, attributeFilter: ["hidden"] });
+      function syncRange() {
+        var v = parseFloat(desc.get.call(inp)); if (!isFinite(v)) return;
+        if (v > +range.max) range.max = Math.ceil(v * 1.25 / cfg[2]) * cfg[2];
+        if (v < +range.min) range.min = Math.floor(v);
+        range.value = v;
+      }
+      // keep the slider in step when the app fills the box itself
+      Object.defineProperty(inp, "value", { configurable: true, get: function () { return desc.get.call(this); }, set: function (v) { desc.set.call(this, v); syncRange(); } });
+      inp.addEventListener("input", syncRange);
+      function setTo(v, events) {
+        var lo = inp.min !== "" ? +inp.min : -Infinity, hi = inp.max !== "" ? +inp.max : Infinity;
+        v = Math.min(hi, Math.max(lo, v));
+        inp.value = String(parseFloat(v.toFixed(dec)));
+        events.forEach(function (t) { inp.dispatchEvent(new Event(t, { bubbles: true })); });
+      }
+      range.addEventListener("input", function () { setTo(+range.value, ["input"]); });
+      range.addEventListener("change", function () { inp.dispatchEvent(new Event("change", { bubbles: true })); });
+      // tap to nudge; hold to repeat, speeding up after a moment
+      function nudge(dir, mult) { var cur = parseFloat(desc.get.call(inp)); if (!isFinite(cur)) cur = cfg[0]; setTo(cur + dir * cfg[3] * mult, ["input"]); }
+      [[minus, -1], [plus, 1]].forEach(function (pair) {
+        var btn = pair[0], dir = pair[1], timer = null, delay = null, count = 0;
+        function stop() {
+          clearTimeout(delay); clearInterval(timer);
+          if (count > 0) inp.dispatchEvent(new Event("change", { bubbles: true }));
+          timer = delay = null; count = 0;
+        }
+        btn.addEventListener("pointerdown", function (ev) {
+          ev.preventDefault(); count = 1; nudge(dir, 1);
+          delay = setTimeout(function () { timer = setInterval(function () { count++; nudge(dir, count > 15 ? 10 : 1); }, 70); }, 400);
+        });
+        ["pointerup", "pointerleave", "pointercancel"].forEach(function (t) { btn.addEventListener(t, stop); });
+        btn.addEventListener("click", function (ev) { if (ev.detail === 0) { nudge(dir, 1); inp.dispatchEvent(new Event("change", { bubbles: true })); } }); // keyboard
+      });
+      syncRange();
+    });
+  }
+
+  function init() {
+    enhanceNumbers();
+    $("modes").addEventListener("click", function (ev) {
+      var m = ev.target.getAttribute && ev.target.getAttribute("data-mode"); if (!m) return;
+      if (m === "custom" && state.mode !== "custom") { var r = range(); state.from = r[0]; state.to = r[1]; }
+      state.confirmDel = null; state.mode = m; render();
+    });
+    $("prev").onclick = function () { state.confirmDel = null; shift(-1); render(); };
+    $("next").onclick = function () { state.confirmDel = null; shift(1); render(); };
+    $("today").onclick = function () { state.confirmDel = null; state.anchor = todayStr(); if (state.mode === "custom") { state.from = state.to = todayStr(); } render(); };
+    $("from").onchange = function () { if ($("from").value) { state.from = $("from").value; render(); } };
+    $("to").onchange = function () { if ($("to").value) { state.to = $("to").value; render(); } };
+    ["f-worked", "f-paid", "f-rate", "f-mult", "f-mult-x"].forEach(function (id) { $(id).addEventListener("input", renderPreview); });
+    ["f-date", "f-worked", "f-paid", "f-rate", "f-mult", "f-mult-x"].forEach(function (id) {
+      $(id).addEventListener("input", function () {
+        state.formDirty = true;
+        if (id === "f-date" && state.confirmReplace) { state.confirmReplace = null; $("save").textContent = state.editing ? "Update day" : "Save day"; }
+      });
+    });
+
+    $("form").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var date = $("f-date").value, w = num($("f-worked").value), p = num($("f-paid").value), r = num($("f-rate").value);
+      if ($("f-mult").value === "custom" && !(num($("f-mult-x").value) > 0)) { flash("Enter a custom multiplier, or pick Normal or Overtime."); $("f-mult-x").focus(); return; }
+      var m = getMult();
+      if (!date || !(w >= 0) || !(p >= 0) || !(r >= 0)) return;
+      if (state.entries[date] && state.editing !== date && state.confirmReplace !== date) {
+        var dd = parse(date), lbl = DOW[dd.getDay()] + " " + nice(date, true);
+        state.confirmReplace = date;
+        $("save").textContent = "Replace " + lbl;
+        flash(lbl + " is already logged. Press Replace to overwrite it, or change the date.");
+        return;
+      }
+      var wasEditing = state.editing, e = { date: date, worked: w, paid: p, rate: r, mult: m, rateName: chosenRateName("f-ratetype", r) };
+      state.entries[date] = e;
+      var jobs = [store.saveEntry(e)];
+      if (wasEditing && wasEditing !== date) { delete state.entries[wasEditing]; jobs.push(store.deleteEntry(wasEditing)); }
+      state.editing = null;
+      state.anchor = date;
+      if (state.mode === "custom") { if (date < state.from) state.from = date; if (date > state.to) state.to = date; }
+      fillFormDefaults();
+      render();
+      persist(Promise.all(jobs));
+    });
+    $("f-mult").addEventListener("change", function () { var c = $("f-mult").value === "custom"; $("f-mult-x").hidden = !c; if (c) $("f-mult-x").focus(); renderPreview(); });
+    Object.keys(PIDS).forEach(function (k) { $(PIDS[k]).addEventListener("input", plannerInput); });
+    $("plannerOut").addEventListener("click", function (ev) {
+      if (!ev.target.getAttribute || ev.target.getAttribute("data-act") !== "ratio") return;
+      var a = sum(Object.keys(state.entries).map(function (k) { return state.entries[k]; }));
+      if (!(a.paid > 0)) return;
+      var ratio = a.worked / a.paid, p = planner();
+      state.settings.planner = Object.assign({}, p, { workedWeek: Math.round(p.paidWeek * ratio * 100) / 100, otWorked: Math.round(p.otPaid * ratio * 100) / 100 });
+      fillPlanner(); renderPlanner(); persist(store.saveSettings(state.settings));
+    });
+    Object.keys(FIDS).forEach(function (k) { $(FIDS[k]).addEventListener("input", fuelInput); });
+    $("fu-price").addEventListener("change", function () { var x = num($("fu-price").value); $("fu-price").value = x >= 0 ? Math.round(x * 10) / 10 : 0; });
+    $("fu-pstep").addEventListener("change", function () { $("fu-pstep").value = fuel().pstep; });
+    $("fu-step").addEventListener("change", function () { $("fu-step").value = fuel().step; });
+    $("fu-shifts").addEventListener("change", function () { var x = num($("fu-shifts").value); $("fu-shifts").value = x >= 0 ? Math.round(x) : 0; });
+    $("taxmode").addEventListener("click", function (ev) {
+      var v = ev.target.getAttribute && ev.target.getAttribute("data-tax"); if (v == null) return;
+      state.settings.afterTax = v === "1"; render(); queueSettingsSave();
+    });
+    Object.keys(QIDS).forEach(function (k) { $(QIDS[k]).addEventListener("input", quickInput); });
+    $("q-mode").addEventListener("change", quickInput);
+    $("q-shifts").addEventListener("change", function () { var x = num($("q-shifts").value); $("q-shifts").value = x >= 0 ? Math.round(x) : 0; });
+    document.querySelector(".tabs").addEventListener("click", function (ev) {
+      var t = ev.target.closest && ev.target.closest("[data-tabbtn]"); if (!t) return;
+      var name = t.getAttribute("data-tabbtn");
+      showTab(name, true);
+      if (location.hash !== "#" + name) location.hash = name;
+    });
+    document.querySelector(".tabs").addEventListener("keydown", function (ev) {
+      if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+      var cur = TABS.indexOf(document.activeElement.getAttribute("data-tabbtn")); if (cur < 0) return;
+      var next = TABS[(cur + (ev.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+      showTab(next, false); location.hash = next; document.querySelector('[data-tabbtn="' + next + '"]').focus();
+    });
+    window.addEventListener("hashchange", function () { showTab(location.hash.slice(1), true); });
+    var startTab = location.hash.slice(1);
+    if (TABS.indexOf(startTab) < 0) { try { startTab = localStorage.getItem("realrate:tab") || "log"; } catch (e) { startTab = "log"; } }
+    showTab(startTab, false);
+    Object.keys(SIDS).forEach(function (k) { $(SIDS[k]).addEventListener("input", salaryInput); });
+    $("s-basis").addEventListener("change", salaryInput);
+    $("s-taxview").addEventListener("change", renderTaxInfo);
+    document.addEventListener("click", function (ev) {
+      var a = ev.target.closest && ev.target.closest(".taxlink"); if (!a) return;
+      ev.preventDefault(); showTab("salary", false);
+      if (location.hash !== "#salary") location.hash = "salary";
+      $("taxinfo").open = true; $("taxinfo").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    ["pn-pct", "pn-emp"].forEach(function (id) { $(id).addEventListener("input", pensionInput); });
+    ["pn-type", "pn-basis"].forEach(function (id) { $(id).addEventListener("change", pensionInput); });
+    $("s-weeks").addEventListener("change", function () { $("s-weeks").value = salary().weeks; });
+    // Pay day tab
+    $("pd-prev").onclick = function () { state.payOffset = (state.payOffset || 0) - 1; renderPayday(); };
+    $("pd-next").onclick = function () { state.payOffset = (state.payOffset || 0) + 1; renderPayday(); };
+    $("pd-now").onclick = function () { state.payOffset = 0; renderPayday(); };
+    ["pd-cutoff", "pd-payday", "pd-xshifts", "pd-xhours"].forEach(function (id) { $(id).addEventListener("input", paydayInput); });
+    ["pd-month", "pd-weekend", "pd-xrate"].forEach(function (id) { $(id).addEventListener("change", paydayInput); });
+    $("pd-rates").addEventListener("input", ratesInput);
+    $("pd-rates").addEventListener("click", function (ev) {
+      var i = ev.target.getAttribute && ev.target.getAttribute("data-rdel"); if (i == null) return;
+      var d = payday(); if (d.rates.length < 2) return;
+      d.rates.splice(+i, 1); savePayday(d); fillPayday(); refreshRatePickers(); renderPayday();
+    });
+    $("pd-addrate").onclick = function () {
+      var d = payday(); d.rates.push({ name: "Rate " + (d.rates.length + 1), rate: state.settings.rate });
+      savePayday(d); fillPayday(); refreshRatePickers(); renderPayday();
+      var last = document.querySelector('#pd-rates [data-rname="' + (d.rates.length - 1) + '"]'); if (last) { last.focus(); last.select(); }
+    };
+    ["ps-paid", "ps-mult"].forEach(function (id) { $(id).addEventListener("input", renderPsPreview); });
+    $("ps-type").addEventListener("change", renderPsPreview);
+    var psConfirm = null;
+    $("ps-date").addEventListener("input", function () { psConfirm = null; $("ps-save").textContent = "Add shift"; });
+    $("ps-form").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var date = $("ps-date").value, r = payday().rates[+$("ps-type").value], p = num($("ps-paid").value), w = num($("ps-worked").value), m = num($("ps-mult").value);
+      if (!date || !r || !(p >= 0) || !(w >= 0)) return;
+      if (!(m > 0)) m = 1;
+      if (state.entries[date] && psConfirm !== date) {
+        psConfirm = date; $("ps-save").textContent = "Replace " + longDate(date);
+        flash(longDate(date) + " is already logged. Press Replace to overwrite it, or change the date."); return;
+      }
+      psConfirm = null; $("ps-save").textContent = "Add shift";
+      var e = { date: date, worked: w, paid: p, rate: r.rate, mult: m, rateName: r.name };
+      state.entries[date] = e; render(); flash("Added " + r.name + " shift on " + longDate(date) + ".");
+      $("ps-date").value = addDays(date, 1);
+      persist(store.saveEntry(e));
+    });
+    // log form: picking a rate type fills the rate; typing a different rate switches to "Other rate"
+    $("f-ratetype").addEventListener("change", function () {
+      state.formDirty = true;
+      var r = payday().rates[+$("f-ratetype").value]; if (r) { $("f-rate").value = r.rate; renderPreview(); }
+    });
+    $("f-rate").addEventListener("input", function () {
+      var v = $("f-ratetype").value, r = payday().rates[+v];
+      if (v !== "other" && r && Math.abs(r.rate - num($("f-rate").value)) > 0.0001) $("f-ratetype").value = "other";
+    });
+    $("cancel").onclick = stopEdit;
+    $("whatifBtn").onclick = function () {
+      var opening = $("whatif").hidden;
+      $("whatif").hidden = !opening;
+      if (opening) { $("wi-rate").value = state.settings.rate; state.whatIf = state.settings.rate; render(); $("wi-rate").focus(); $("wi-rate").select(); }
+      else { state.whatIf = null; render(); }
+    };
+    $("wi-rate").addEventListener("input", function () { var v = num($("wi-rate").value); state.whatIf = v >= 0 ? v : null; render(); });
+    $("wi-reset").onclick = function () { state.whatIf = null; $("whatif").hidden = true; render(); };
+    $("log").addEventListener("click", function (ev) {
+      var t = ev.target, ed = t.getAttribute && t.getAttribute("data-edit"), del = t.getAttribute && t.getAttribute("data-del"), cp = t.getAttribute && t.getAttribute("data-copy"), st = t.getAttribute && t.getAttribute("data-step");
+      if (st) { stepHours(st); }
+      else if (cp) { state.confirmDel = null; copyDay(cp); }
+      else if (ed) { state.confirmDel = null; startEdit(ed); }
+      else if (del) {
+        if (state.confirmDel === del) {
+          state.confirmDel = null; delete state.entries[del]; delete state.dirty[del]; clearTimeout(saveTimers[del]);
+          if (state.editing === del) { state.editing = null; fillFormDefaults(); }
+          render(); persist(store.deleteEntry(del));
+        } else {
+          state.confirmDel = del; renderLog();
+          clearTimeout(delTimer);
+          delTimer = setTimeout(function () { if (state.confirmDel === del) { state.confirmDel = null; renderLog(); } }, 4000);
+        }
+      }
+    });
+    function saveDefaults() {
+      var r = num($("d-rate").value), p = num($("d-paid").value);
+      var dy = num($("d-hpw").value), wk = num($("d-weeks").value), ot = num($("d-ot").value), oldOt = state.settings.overtime, curM = getMult();
+      state.settings = { rate: r >= 0 ? r : DEFAULTS.rate, paidHours: p >= 0 ? p : DEFAULTS.paidHours, currency: $("d-cur").value,
+        weekHours: dy >= 1 && dy <= 168 ? dy : DEFAULTS.weekHours, weeks: wk >= 1 && wk <= 52 ? wk : DEFAULTS.weeks, payType: $("d-type").value, overtime: ot >= 1 && ot <= 5 ? ot : DEFAULTS.overtime, planner: state.settings.planner || null, fuel: state.settings.fuel || null, afterTax: !!state.settings.afterTax, quick: state.settings.quick || null, salary: state.settings.salary || null, pension: state.settings.pension || null, payday: state.settings.payday || null };
+      if (!state.editing) fillMult(curM === oldOt && oldOt !== 1 ? state.settings.overtime : curM);
+      fillPension(); render(); persist(store.saveSettings(state.settings));
+    }
+    ["d-rate", "d-paid", "d-cur", "d-hpw", "d-weeks", "d-type", "d-ot"].forEach(function (id) { $(id).addEventListener("change", saveDefaults); });
+    $("b-show").onclick = function () {
+      $("b-text").value = JSON.stringify({ entries: state.entries, settings: state.settings }, null, 1);
+      $("b-text").select();
+    };
+    $("b-load").onclick = async function () {
+      var o; try { o = JSON.parse($("b-text").value); } catch (x) { flash("That text is not a valid backup."); return; }
+      var ents = (o && o.entries) || {}, n = 0;
+      for (var k in ents) {
+        var e = ents[k];
+        if (/^\d{4}-\d\d-\d\d$/.test(k) && e && typeof e.worked === "number" && typeof e.paid === "number" && typeof e.rate === "number") {
+          var c = { date: k, worked: e.worked, paid: e.paid, rate: e.rate, mult: typeof e.mult === "number" && e.mult > 0 ? e.mult : 1, rateName: typeof e.rateName === "string" ? e.rateName.slice(0, 40) : "" };
+          state.entries[k] = c; n++;
+          try { await store.saveEntry(c); } catch (x) {}
+        }
+      }
+      var gotSettings = false;
+      if (o && o.settings && typeof o.settings === "object") {
+        var src = o.settings, cs = {};
+        var nums = function (obj, keys) {
+          if (!obj || typeof obj !== "object") return null;
+          var out = {}; keys.forEach(function (k) { if (typeof obj[k] === "number" && obj[k] >= 0) out[k] = obj[k]; }); return out;
+        };
+        ["rate", "paidHours", "weekHours", "weeks", "overtime"].forEach(function (k) { if (typeof src[k] === "number" && src[k] >= 0) cs[k] = src[k]; });
+        if (["GBP", "USD", "EUR", "CAD", "AUD", "NZD"].indexOf(src.currency) >= 0) cs.currency = src.currency;
+        if (src.payType === "employed" || src.payType === "self") cs.payType = src.payType;
+        if (typeof src.afterTax === "boolean") cs.afterTax = src.afterTax;
+        var pl = nums(src.planner, Object.keys(PIDS)), fu = nums(src.fuel, Object.keys(FIDS));
+        if (pl) cs.planner = pl;
+        if (fu) cs.fuel = fu;
+        var qk = nums(src.quick, Object.keys(QIDS));
+        if (qk) { qk.mode = src.quick.mode === "total" ? "total" : "shift"; cs.quick = qk; }
+        var sk = nums(src.salary, Object.keys(SIDS));
+        if (sk) { sk.basis = src.salary.basis === "week" ? "week" : "month"; cs.salary = sk; }
+        var pk = nums(src.pension, ["pct", "employer"]);
+        if (pk) { pk.type = PEN_TYPES[src.pension.type] ? src.pension.type : "ras"; pk.basis = src.pension.basis === "all" ? "all" : "qualifying"; cs.pension = pk; }
+        if (src.payday && typeof src.payday === "object") {
+          var pdk = nums(src.payday, ["cutoff", "payDay", "xshifts", "xhours"]) || {};
+          pdk.payMonth = src.payday.payMonth === "next" ? "next" : "same"; pdk.weekend = src.payday.weekend !== false;
+          if (typeof src.payday.xrate === "string") pdk.xrate = src.payday.xrate.slice(0, 40);
+          if (Array.isArray(src.payday.rates)) pdk.rates = src.payday.rates.filter(function (r) { return r && typeof r.name === "string" && typeof r.rate === "number" && r.rate >= 0; }).slice(0, 20).map(function (r) { return { name: r.name.slice(0, 40), rate: r.rate }; });
+          cs.payday = pdk;
+        }
+        state.settings = Object.assign({}, DEFAULTS, cs);
+        try { await store.saveSettings(state.settings); } catch (x) {}
+        if (!state.editing) fillFormDefaults();
+        fillPlanner(); fillFuel(); fillQuick(); fillSalary(); fillPension(); fillPayday();
+        gotSettings = true;
+      }
+      render(); flash("Restored " + n + " day" + (n === 1 ? "" : "s") + (gotSettings ? " and your settings" : "") + ".");
+    };
+    fillFormDefaults();
+    render();
+  }
+
+  /* ---------- boot ---------- */
+  function startStore(s) { store = s; state.storage = s.local ? "local" : "db"; s.start(applyData); }
+  init();
+  // Use local storage until the account store answers, so the page works at once.
+  startStore(makeLocalStore());
+  (async function () {
+    try {
+      var c = window.claude; if (!c || !c.use) return;
+      var db = await c.use("db"), user = await c.use("user");
+      var uid = user && await user.id();
+      if (!db || !uid) return;
+      // carry over anything saved locally before the account store connected
+      var local = store;
+      var pending = null;
+      local.start(function (e, s) { pending = { e: e, s: s }; });
+      startStore(makeDbStore(db, uid));
+      if (pending && Object.keys(pending.e).length) {
+        var col = db.collection("data/users/" + uid);
+        var existing = await col.get();
+        if (existing.empty) {
+          for (var k in pending.e) { await col.doc(k).set(pending.e[k]); }
+          if (pending.s && Object.keys(pending.s).length) await col.doc("settings").set(pending.s);
+        }
+      }
+    } catch (e) { /* stay on local storage */ }
+  })();
+})();
+</script>

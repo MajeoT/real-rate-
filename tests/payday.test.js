@@ -1,0 +1,133 @@
+// Pay day tab checks. Run from the repo folder: node tests/payday.test.js
+// Needs Playwright (preinstalled in the build environment). "Today" is fixed at Fri 11 Dec 2026.
+const { chromium } = require('playwright');
+const path = require('path');
+const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
+function incomeTax(i){let a=12570;if(i>100000)a=Math.max(0,12570-(i-100000)/2);const t=Math.max(0,i-a);return Math.min(t,37700)*.2+Math.max(0,Math.min(t,125140)-37700)*.4+Math.max(0,t-125140)*.45;}
+function natIns(i){return Math.max(0,Math.min(i,50270)-12570)*.08+Math.max(0,i-50270)*.02;}
+const money = s => parseFloat(String(s).replace(/[£,+\s]/g, '').replace('−', '-'));
+let pass = 0, fail = 0; const fails = [];
+const eq = (l, got, exp) => (JSON.stringify(got) === JSON.stringify(exp) ? pass++ : (fail++, fails.push(`${l}: got ${JSON.stringify(got)}, expected ${JSON.stringify(exp)}`)));
+const near = (l, shown, exp, tol = 0.011) => { const v = typeof shown === 'number' ? shown : money(shown); Math.abs(v - exp) <= tol ? pass++ : (fail++, fails.push(`${l}: shows ${shown}, expected ${exp.toFixed(2)}`)); };
+
+(async () => {
+  const b = await chromium.launch(); const errs = [];
+  async function fresh() {
+    const ctx = await b.newContext({ viewport: { width: 1000, height: 1400 } }); const p = await ctx.newPage();
+    p.on('pageerror', e => errs.push(e.message));
+    await p.clock.setFixedTime(new Date('2026-12-11T10:00:00'));
+    await p.goto(URL); return p;
+  }
+  async function setSchedule(p, cutoff, payDay, month, weekend) {
+    await p.click('[data-tabbtn=payday]');
+    if (!(await p.isVisible('#pd-cutoff'))) await p.click('#pd-setup summary');
+    await p.fill('#pd-cutoff', String(cutoff)); await p.fill('#pd-payday', String(payDay));
+    await p.selectOption('#pd-month', month); if ((await p.isChecked('#pd-weekend')) !== weekend) await p.click('#pd-weekend');
+  }
+  async function addShift(p, date, typeIdx, paid, worked, mult) {
+    await p.fill('#ps-date', date); await p.selectOption('#ps-type', String(typeIdx)); await p.fill('#ps-paid', String(paid)); await p.fill('#ps-worked', String(worked)); await p.fill('#ps-mult', String(mult)); await p.click('#ps-save');
+  }
+  const head = p => p.$$eval('#pdOut .pdwhen', x => x.map(y => y.textContent.replace(/\s+/g, ' ')).join(' | '));
+
+  // ---------- 1. periods and pay dates ----------
+  let p = await fresh();
+  await p.click('[data-tabbtn=payday]');
+  eq('default rates', await p.$$eval('#ps-type option', o => o.map(x => x.textContent)), ['Contract (£13.49)', 'Class 2 (£17.13)']);
+  await setSchedule(p, 20, 28, 'same', true);
+  eq('period with cut-off 20', await p.textContent('#pd-period'), '21 Nov – 20 Dec 2026');
+  eq('paid Mon 28 Dec, 17 days away', /Paid Mon 28 Dec 2026 \(in 17 days\)/.test(await head(p)), true);
+  await p.fill('#pd-payday', '26');
+  eq('Saturday pay day moves to Friday', /Paid Fri 25 Dec 2026 \(in 14 days\)\s*moved to the Friday before/.test(await head(p)), true);
+  await p.click('#pd-weekend');
+  eq('without the weekend rule it stays Saturday', /Paid Sat 26 Dec 2026/.test(await head(p)), true);
+  await p.click('#pd-weekend');
+  await p.selectOption('#pd-month', 'next'); await p.fill('#pd-payday', '5');
+  eq('paid the month after', /Paid Tue 5 Jan 2027/.test(await head(p)), true);
+  await p.click('#pd-prev'); eq('previous period', await p.textContent('#pd-period'), '21 Oct – 20 Nov 2026');
+  await p.click('#pd-next'); await p.click('#pd-next'); eq('next period crosses the year', await p.textContent('#pd-period'), '21 Dec 2026 – 20 Jan 2027');
+  await p.click('#pd-now');
+  await p.fill('#pd-cutoff', '31'); eq('cut-off 31 = calendar month', await p.textContent('#pd-period'), '1 Dec – 31 Dec 2026');
+  await p.click('#pd-next'); await p.click('#pd-next'); eq('short month uses its last day', await p.textContent('#pd-period'), '1 Feb – 28 Feb 2027');
+  await p.click('#pd-now');
+
+  // ---------- 2. expected pay across rates ----------
+  await setSchedule(p, 20, 28, 'same', true);
+  await addShift(p, '2026-11-20', 0, 12, 12, 1);   // previous period
+  await addShift(p, '2026-11-25', 0, 12, 10, 1);   // Contract
+  await addShift(p, '2026-12-02', 1, 12, 11, 1);   // Class 2
+  await addShift(p, '2026-12-15', 0, 12, 12, 1.5); // booked ahead, overtime
+  await addShift(p, '2026-12-21', 1, 12, 12, 1);   // next period
+  const worked = 12 * 13.49 + 12 * 17.13, ahead = 12 * 13.49 * 1.5;
+  let stats = await p.$$eval('#pdOut .stat', s => Object.fromEntries(s.map(x => [x.querySelector('.k').textContent, x.querySelector('.v').textContent])));
+  near('worked so far', stats['Worked so far'], worked); near('booked ahead', stats['Booked ahead'], ahead);
+  eq('shift count', stats['Shifts'], '3'); eq('hours paid', stats['Hours paid'], '36');
+  let byRate = await p.$$eval('#pdOut table', t => [...t[0].querySelectorAll('tbody tr')].map(r => [...r.children].map(c => c.textContent)));
+  eq('rows by rate', byRate.map(r => r[0]), ['Contract', 'Class 2', 'Contract ×1.5', 'Total before tax']);
+  near('Class 2 pay', byRate[1][4], 12 * 17.13); near('overtime rate', byRate[2][3], 13.49 * 1.5);
+  let gross = worked + ahead;
+  near('total before tax', byRate[3][4], gross);
+  const takeHome = g => g - incomeTax(g * 12) / 12 - natIns(g * 12) / 12;
+  near('expected take-home', await p.textContent('#pdOut .big'), takeHome(gross));
+  // expected extra shifts before cut-off
+  await p.fill('#pd-xshifts', '3'); await p.selectOption('#pd-xrate', '0'); await p.fill('#pd-xhours', '12');
+  gross += 3 * 12 * 13.49;
+  byRate = await p.$$eval('#pdOut table', t => [...t[0].querySelectorAll('tbody tr')].map(r => [...r.children].map(c => c.textContent)));
+  eq('not-booked row', byRate[3][0], 'Not booked yet: Contract');
+  near('total with expected shifts', byRate[4][4], gross);
+  near('take-home with expected shifts', await p.textContent('#pdOut .big'), takeHome(gross));
+  const ded = await p.$$eval('#pdOut table', t => [...t[1].querySelectorAll('tbody tr')].map(r => [...r.children].map(c => c.textContent)));
+  near('income tax for the month', ded[1][1], -incomeTax(gross * 12) / 12); near('NI for the month', ded[2][1], -natIns(gross * 12) / 12);
+  eq('real rate note', /You worked 33 h for 36 h paid/.test(await p.textContent('#pdOut .fine')), true);
+  await p.click('#pd-prev');
+  near('previous period only has 20 Nov', (await p.$$eval('#pdOut table', t => [...t[0].querySelectorAll('tbody tr')].map(r => r.children[4].textContent))).slice(-1)[0], 12 * 13.49);
+  eq('expected shifts only count in a live period', /only count towards a period/.test(await p.textContent('#pdOut .fine')), true);
+  await p.click('#pd-now');
+
+  // ---------- 3. replace confirmation ----------
+  await addShift(p, '2026-12-02', 0, 8, 8, 1);
+  eq('asks before replacing', (await p.textContent('#ps-save')).startsWith('Replace'), true);
+  await p.click('#ps-save');
+  const shiftRows = await p.$$eval('#pdOut table', t => [...t[t.length - 1].querySelectorAll('tbody tr')].map(r => r.children[1].textContent + ' ' + r.children[2].textContent));
+  eq('2 Dec replaced with an 8 h Contract shift', shiftRows[1], 'Contract 8');
+
+  // ---------- 4. log form rate type ----------
+  await p.click('[data-tabbtn=log]');
+  await p.selectOption('#f-ratetype', '1'); eq('picking Class 2 fills its rate', await p.inputValue('#f-rate'), '17.13');
+  await p.fill('#f-date', '2026-12-09'); await p.fill('#f-worked', '12'); await p.fill('#f-paid', '12'); await p.click('#save');
+  eq('saved day remembers Class 2', await p.evaluate(() => JSON.parse(localStorage.getItem('realrate:v1')).entries['2026-12-09'].rateName), 'Class 2');
+  await p.click('button[data-mode=week]');
+  eq('day list shows the rate type', /Class 2/.test(await p.textContent('#log')), true);
+  await p.selectOption('#f-ratetype', '0'); await p.fill('#f-rate', '15'); await p.dispatchEvent('#f-rate', 'input');
+  eq('typing another rate switches to Other rate', await p.inputValue('#f-ratetype'), 'other');
+
+  // ---------- 5. editing rates leaves logged shifts alone ----------
+  await p.click('[data-tabbtn=payday]');
+  await p.fill('#pd-rates [data-rval="1"]', '17.5');
+  eq('logged Class 2 shift keeps £17.13', await p.evaluate(() => JSON.parse(localStorage.getItem('realrate:v1')).entries['2026-12-09'].rate), 17.13);
+  eq('pickers show the new rate', await p.$$eval('#ps-type option', o => o[1].textContent), 'Class 2 (£17.50)');
+  await p.click('#pd-addrate'); await p.fill('#pd-rates [data-rname="2"]', 'Class 1'); await p.fill('#pd-rates [data-rval="2"]', '19');
+  eq('new rate offered when logging', await p.$$eval('#f-ratetype option', o => o.map(x => x.textContent)), ['Contract (£13.49)', 'Class 2 (£17.50)', 'Class 1 (£19.00)', 'Other rate']);
+  await p.waitForTimeout(800);
+
+  // ---------- 6. saved and restored ----------
+  await p.reload(); await p.click('[data-tabbtn=payday]');
+  eq('schedule saved', [await p.inputValue('#pd-cutoff'), await p.inputValue('#pd-payday'), await p.inputValue('#pd-xshifts')], ['20', '28', '3']);
+  await p.click('[data-tabbtn=log]'); await p.click('text=Backup and restore'); await p.click('#b-show');
+  const backup = await p.inputValue('#b-text');
+  await p.evaluate(() => localStorage.clear()); await p.reload();
+  await p.click('text=Backup and restore'); await p.fill('#b-text', backup); await p.click('#b-load'); await p.waitForTimeout(300);
+  await p.click('[data-tabbtn=payday]');
+  eq('rates restored from backup', await p.$$eval('#ps-type option', o => o.map(x => x.textContent)), ['Contract (£13.49)', 'Class 2 (£17.50)', 'Class 1 (£19.00)']);
+  eq('rate types on days restored', await p.evaluate(() => JSON.parse(localStorage.getItem('realrate:v1')).entries['2026-12-09'].rateName), 'Class 2');
+  await p.screenshot({ path: process.argv[2] ? process.argv[2] + '/payday.png' : '/dev/null', fullPage: true }).catch(() => {});
+
+  // ---------- 7. phone ----------
+  const m = await b.newPage({ viewport: { width: 360, height: 800 } }); m.on('pageerror', e => errs.push(e.message));
+  await m.goto(URL + '#payday');
+  eq('phone: no sideways scroll', await m.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  eq('phone: no tab label cut off', await m.$$eval('.tabs button', bs => bs.filter(x => x.scrollWidth > x.clientWidth).length), 0);
+
+  console.log(`Pay day: PASSED ${pass}, FAILED ${fail}`); fails.forEach(f => console.log('  FAIL ' + f));
+  console.log('page errors:', errs.length ? errs : 'none');
+  await b.close(); process.exit(fail || errs.length ? 1 : 0);
+})();

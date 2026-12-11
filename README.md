@@ -13,4 +13,6 @@ It opens full screen like an app and works without signal. Your data stays in th
 
 ## Building
 
-`index.html` is built from the Claude artifact page: `python3 build.py path/to/real-rate.html`
+`index.html` is built from the app source: `python3 build.py src/real-rate.html`
+
+Checks (need Playwright): `node tests/payday.test.js`, and `node tests/compare-builds.js old/index.html index.html` to confirm two builds show the same figures.
