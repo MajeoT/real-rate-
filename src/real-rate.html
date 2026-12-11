@@ -265,6 +265,8 @@ label.check input { width: auto; }
   .tabs .ts { display: inline; }
   .sgrid { grid-template-columns: 1fr; }
   .pdform, .pdextra { grid-template-columns: 1fr 1fr; }
+  .payday th, .payday td { padding: 6px 4px; font-size: 13px; }
+  .payday th { white-space: normal; }
   .pdset { grid-template-columns: 1fr; }
   .sgrid .pen { grid-template-columns: 1fr 1fr; }
   .pgrid { grid-template-columns: 1fr; }
@@ -296,7 +298,7 @@ label.check input { width: auto; }
   <header>
     <div class="brand">
       <!-- Version: four decimals, start 0.1000, add 0.0001 to the last decimal on every update. -->
-      <h1>Real Rate <span class="ver num" title="Version">0.1019</span></h1>
+      <h1>Real Rate <span class="ver num" title="Version">0.1020</span></h1>
       <div class="by">Made by <a href="https://twitter.com/ToejahMM" target="_blank" rel="noopener noreferrer">@ToejahMM</a></div>
     </div>
     <span class="status" id="status" role="status">Loading…</span>
@@ -1284,7 +1286,7 @@ label.check input { width: auto; }
       (swapH > baseH + 0.001 ? '<div class="pdwarn">You have swapped ' + hrs(swapH) + ' h but your usual hours for this period are ' + hrs(baseH) + ' h. Use Extra for hours on top.</div>' : '') +
       '<h3>By rate</h3><div class="scroll"><table style="min-width:0"><thead><tr><th>Rate type</th><th>Hours paid</th><th>Rate</th><th>Pay</th></tr></thead><tbody>' + rows +
         '<tr class="total"><td>Total before tax</td><td class="num">' + hrs(hoursPaid) + '</td><td></td><td class="num">' + money(gross) + '</td></tr></tbody></table></div>' +
-      (gbp ? '<h3>Deductions</h3><div class="scroll"><table style="min-width:300px"><tbody>' + drow("Pay before tax", gross) + drow("Income tax", -tax) + drow(selfEmp ? "Class 4 National Insurance" : "National Insurance", -ni) + (pen > 0 ? drow(penLabel(), -pen) : "") + drow(selfEmp ? "Left after tax and NI" : "Take-home", net, "total") + '</tbody></table></div>' : '') +
+      (gbp ? '<h3>Deductions</h3><div class="scroll"><table style="min-width:0"><tbody>' + drow("Pay before tax", gross) + drow("Income tax", -tax) + drow(selfEmp ? "Class 4 National Insurance" : "National Insurance", -ni) + (pen > 0 ? drow(penLabel(), -pen) : "") + drow(selfEmp ? "Left after tax and NI" : "Take-home", net, "total") + '</tbody></table></div>' : '') +
       '<div class="fine" style="margin-top:10px">Usual pay is ' + hrs(d.shours) + ' h a week \u00d7 ' + hrs(weeks) + ' weeks at ' + esc(usual.name) + ' (' + money(usual.rate) + '/h). ' +
         (gbp ? 'Tax is estimated as if every month paid like this one (PAYE with tax code 1257L, 2026/27 rates for England, Wales and Northern Ireland). A month with more or less pay than usual can be taxed a little differently on the real payslip, and it evens out over the tax year.' + penNote() + ' <a href="#salary" class="taxlink">How tax is worked out</a>.' : 'Tax is only estimated for GBP.') + '</div>';
   }
@@ -1331,7 +1333,7 @@ label.check input { width: auto; }
       (list.length || extra > 0 ?
         '<h3>By rate</h3><div class="scroll"><table><thead><tr><th>Rate type</th><th>Shifts</th><th>Hours paid</th><th>Rate</th><th>Pay</th></tr></thead><tbody>' + rows +
           '<tr class="total"><td>Total before tax</td><td></td><td class="num">' + hrs(hoursPaid + xh) + '</td><td></td><td class="num">' + money(gross) + '</td></tr></tbody></table></div>' +
-        (gbp ? '<h3>Deductions</h3><div class="scroll"><table style="min-width:300px"><tbody>' + drow("Pay before tax", gross) + drow("Income tax", -tax) + drow(selfEmp ? "Class 4 National Insurance" : "National Insurance", -ni) + (pen > 0 ? drow(penLabel(), -pen) : "") + drow(selfEmp ? "Left after tax and NI" : "Take-home", net, "total") + '</tbody></table></div>' : '') +
+        (gbp ? '<h3>Deductions</h3><div class="scroll"><table style="min-width:0"><tbody>' + drow("Pay before tax", gross) + drow("Income tax", -tax) + drow(selfEmp ? "Class 4 National Insurance" : "National Insurance", -ni) + (pen > 0 ? drow(penLabel(), -pen) : "") + drow(selfEmp ? "Left after tax and NI" : "Take-home", net, "total") + '</tbody></table></div>' : '') +
         (list.length ? '<h3>Shifts in this period</h3><div class="scroll"><table><thead><tr><th>Date</th><th>Rate type</th><th>Hours paid</th><th>Rate</th><th>Pay</th></tr></thead><tbody>' + shifts + '</tbody></table></div>' : '')
         : '<div class="empty" style="margin-top:12px">No shifts logged between ' + nice(per.start, true) + ' and ' + nice(per.end, true) + ' yet. Add one below, or on the Log days tab.</div>') +
       '<div class="fine" style="margin-top:10px">' + (gbp ? 'Tax is estimated as if every month paid like this one (PAYE with tax code 1257L, 2026/27 rates for England, Wales and Northern Ireland). A month with more or fewer shifts than usual can be taxed a little differently on the real payslip, and it evens out over the tax year.' + penNote() + ' <a href="#salary" class="taxlink">How tax is worked out</a>.' : 'Tax is only estimated for GBP.') +
