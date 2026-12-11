@@ -121,6 +121,49 @@ const near = (l, shown, exp, tol = 0.011) => { const v = typeof shown === 'numbe
   eq('rate types on days restored', await p.evaluate(() => JSON.parse(localStorage.getItem('realrate:v1')).entries['2026-12-09'].rateName), 'Class 2');
   await p.screenshot({ path: process.argv[2] ? process.argv[2] + '/payday.png' : '/dev/null', fullPage: true }).catch(() => {});
 
+  // ---------- 6b. weekday rules: cut-off on the 2nd to last Friday ----------
+  {
+    const q = await fresh();
+    await setSchedule(q, 20, 28, 'same', true);
+    await q.selectOption('#pd-cutmode', 'weekday'); await q.selectOption('#pd-cutnth', '-2'); await q.selectOption('#pd-cutdow', '5');
+    await q.selectOption('#pd-paymode', 'weekday'); await q.selectOption('#pd-paynth', '-1'); await q.selectOption('#pd-paydow', '5');
+    eq('date box hidden in weekday mode', await q.isHidden('#lab-cutoff'), true);
+    // independent reference: Fridays of each month, counted back from the end
+    const fridays = (y, m) => { const out = []; for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) if (new Date(y, m, d).getDay() === 5) out.push(d); return out; };
+    const secondLastFri = (y, m) => { const f = fridays(y, m); return new Date(y, m, f[f.length - 2]); };
+    const lastFri = (y, m) => { const f = fridays(y, m); return new Date(y, m, f[f.length - 1]); };
+    const D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const short = d => d.getDate() + ' ' + M[d.getMonth()];
+    const long = d => D[d.getDay()] + ' ' + d.getDate() + ' ' + M[d.getMonth()] + ' ' + d.getFullYear();
+    eq('current period', await q.textContent('#pd-period'), '21 Nov – 18 Dec 2026');
+    eq('paid last Friday of December', /Paid Fri 25 Dec 2026/.test(await head(q)), true);
+    let y = 2026, m = 11, bad = 0;
+    for (let i = 0; i < 24; i++) {
+      const end = secondLastFri(y, m), prev = secondLastFri(y, m - 1 < 0 ? 11 : m - 1 + 0) , prevEnd = m === 0 ? secondLastFri(y - 1, 11) : secondLastFri(y, m - 1);
+      const start = new Date(prevEnd.getFullYear(), prevEnd.getMonth(), prevEnd.getDate() + 1);
+      const sameYear = start.getFullYear() === end.getFullYear();
+      const want = (sameYear ? short(start) : short(start) + ' ' + start.getFullYear()) + ' – ' + short(end) + ' ' + end.getFullYear();
+      const got = await q.textContent('#pd-period');
+      const pay = lastFri(y, m), when = await head(q);
+      if (got !== want || !when.includes('Paid ' + long(pay)) || !when.includes('Cut-off ' + long(end))) { bad++; if (bad < 4) fails.push(`month ${y}-${m + 1}: shows "${got}" / "${when}", expected "${want}", paid ${long(pay)}`); }
+      await q.click('#pd-next'); m++; if (m > 11) { m = 0; y++; }
+    }
+    eq('24 months of 2nd-to-last-Friday cut-offs and last-Friday pay days match', bad, 0);
+    await q.click('#pd-now');
+    // April 2027 ends on a Friday (the 30th): 2nd to last Friday is the 23rd
+    for (let i = 0; i < 4; i++) await q.click('#pd-next');
+    eq('April 2027 (month ends on a Friday)', await q.textContent('#pd-period'), '20 Mar – 23 Apr 2027');
+    await q.click('#pd-now');
+    // first-of-month style rule, paid the month after
+    await q.selectOption('#pd-paymode', 'weekday'); await q.selectOption('#pd-paynth', '1'); await q.selectOption('#pd-paydow', '1'); await q.selectOption('#pd-month', 'next');
+    eq('paid 1st Monday of the next month', /Paid Mon 4 Jan 2027/.test(await head(q)), true);
+    eq('upcoming list shows 4 periods', await q.$$eval('#pd-upcoming tbody tr', r => r.length), 4);
+    await q.waitForTimeout(800); await q.reload(); await q.click('[data-tabbtn=payday]');
+    eq('weekday rule saved', [await q.inputValue('#pd-cutmode'), await q.inputValue('#pd-cutnth'), await q.inputValue('#pd-cutdow')], ['weekday', '-2', '5']);
+    eq('period after reload', await q.textContent('#pd-period'), '21 Nov – 18 Dec 2026');
+    await q.context().close();
+  }
+
   // ---------- 7. phone ----------
   const m = await b.newPage({ viewport: { width: 360, height: 800 } }); m.on('pageerror', e => errs.push(e.message));
   await m.goto(URL + '#payday');
