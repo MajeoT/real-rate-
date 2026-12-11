@@ -203,6 +203,20 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; color: var(--fg); }
 label.check input { width: auto; }
 .pdform { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.pdbasis { max-width: 420px; margin: 0 auto 12px; }
+.pdsimple { border: 1px solid var(--line); border-radius: 5px; padding: 12px; margin: 0 0 14px; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.pdsimple[hidden] { display: none; }
+.pdsimple legend { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; padding: 0 6px; }
+.pdsimple .wide { grid-column: 1 / -1; }
+.adjhead { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.adjrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; margin-bottom: 6px; background: var(--bg); border-radius: 5px; font-size: 13px; }
+.adjrow select { width: auto; flex: 0 1 auto; }
+.adjrow input { width: 76px; padding: 6px 8px; text-align: center; }
+.adjrow .adjmult[hidden] { display: none; }
+.adjrow .quiet { margin-left: auto; }
+.adjbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.pdwarn { margin-top: 10px; padding: 8px 12px; border-radius: 5px; background: var(--accent-soft); color: var(--loss); font-size: 13px; }
+.pdextra[hidden] { display: none; }
 .nthrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .nthrow[hidden] { display: none; }
 #pd-upcoming table { min-width: 0; font-size: 12px; }
@@ -282,7 +296,7 @@ label.check input { width: auto; }
   <header>
     <div class="brand">
       <!-- Version: four decimals, start 0.1000, add 0.0001 to the last decimal on every update. -->
-      <h1>Real Rate <span class="ver num" title="Version">0.1018</span></h1>
+      <h1>Real Rate <span class="ver num" title="Version">0.1019</span></h1>
       <div class="by">Made by <a href="https://twitter.com/ToejahMM" target="_blank" rel="noopener noreferrer">@ToejahMM</a></div>
     </div>
     <span class="status" id="status" role="status">Loading…</span>
@@ -383,8 +397,23 @@ label.check input { width: auto; }
       <button type="button" id="pd-next" aria-label="Next pay period">&rarr;</button>
       <button type="button" id="pd-now" class="quiet">This period</button>
     </div>
+    <div class="seg pdbasis" id="pd-basis" role="group" aria-label="How to work out this pay period">
+      <button type="button" data-basis="simple">My usual week</button>
+      <button type="button" data-basis="logged">Shifts I've logged</button>
+    </div>
+    <fieldset class="pdsimple" id="pd-simple">
+      <legend>Usual week</legend>
+      <label for="pd-shours">Hours paid per week<input id="pd-shours" type="number" step="0.25" min="0" max="168" inputmode="decimal"></label>
+      <label for="pd-srate">Paid at<select id="pd-srate"></select></label>
+      <div class="wide">
+        <div class="adjhead">Changes this pay period</div>
+        <div id="pd-adj"></div>
+        <div class="adjbtns"><button type="button" id="pd-addswap">+ Swap hours to another rate</button><button type="button" id="pd-addextra">+ Extra hours</button></div>
+        <p class="fine" style="margin:6px 0 0">Swapped hours are part of your usual hours but paid at another rate, for example 12 of your 48 hours driving Class 2. Extra hours are on top of your usual hours. Changes are kept for this pay period only.</p>
+      </div>
+    </fieldset>
     <div id="pdOut" aria-live="polite"></div>
-    <fieldset class="pdextra">
+    <fieldset class="pdextra" id="pd-xbox">
       <legend>Not booked yet</legend>
       <label for="pd-xshifts">More shifts expected before cut-off<input id="pd-xshifts" type="number" step="1" min="0" max="31" inputmode="numeric"></label>
       <label for="pd-xrate">Rate type<select id="pd-xrate"></select></label>
@@ -1158,7 +1187,7 @@ label.check input { width: auto; }
   }
   /* ---------- Pay day ---------- */
   function payday() {
-    var s = state.settings, d = Object.assign({ cutoff: 20, payDay: 28, payMonth: "same", weekend: true, xshifts: 0, xhours: 12, xrate: "", cutMode: "day", cutNth: -2, cutDow: 5, payMode: "day", payNth: -1, payDow: 5 }, s.payday || {});
+    var s = state.settings, d = Object.assign({ cutoff: 20, payDay: 28, payMonth: "same", weekend: true, xshifts: 0, xhours: 12, xrate: "", cutMode: "day", cutNth: -2, cutDow: 5, payMode: "day", payNth: -1, payDow: 5, basis: "simple", shours: 48, srate: "", adj: {} }, s.payday || {});
     if (!Array.isArray(d.rates) || !d.rates.length) d.rates = [{ name: "Contract", rate: 13.49 }, { name: "Class 2", rate: 17.13 }];
     d.rates = d.rates.map(function (r) { return { name: r.name, rate: r.rate }; });
     d.cutoff = Math.min(31, Math.max(1, Math.round(d.cutoff) || 20)); d.payDay = Math.min(31, Math.max(1, Math.round(d.payDay) || 28));
@@ -1166,6 +1195,8 @@ label.check input { width: auto; }
     if (d.cutMode !== "weekday") d.cutMode = "day"; if (d.payMode !== "weekday") d.payMode = "day";
     if (NTHS.indexOf(d.cutNth) < 0) d.cutNth = -2; if (NTHS.indexOf(d.payNth) < 0) d.payNth = -1;
     if (!(d.cutDow >= 0 && d.cutDow <= 6)) d.cutDow = 5; if (!(d.payDow >= 0 && d.payDow <= 6)) d.payDow = 5;
+    if (d.basis !== "logged") d.basis = "simple"; if (!(d.shours >= 0)) d.shours = 48;
+    if (!d.adj || typeof d.adj !== "object" || Array.isArray(d.adj)) d.adj = {};
     if (d.payMonth !== "next") d.payMonth = "same"; d.weekend = d.weekend !== false;
     d.xshifts = Math.max(0, Math.round(d.xshifts) || 0); if (!(d.xhours >= 0)) d.xhours = 12;
     return d;
@@ -1210,7 +1241,63 @@ label.check input { width: auto; }
     return { start: fmt(start), end: fmt(end), pay: fmt(pay), moved: moved };
   }
   function longDate(s) { var d = parse(s); return DOW[d.getDay()] + " " + nice(s, true); }
+  function rateByName(name) { var r = payday().rates.filter(function (x) { return x.name === name; })[0]; return r || null; }
+  function usualRate(d) { return rateByName(d.srate) || d.rates[0]; }
+  function periodAdj(d, per) { return Array.isArray(d.adj[per.end]) ? d.adj[per.end] : []; }
+  function renderUpcoming() {
+    var up = "";
+    for (var i = 0; i < 4; i++) { var q = payPeriod(i); up += '<tr><td>' + nice(q.start, true) + ' \u2013 ' + longDate(q.end) + '</td><td>' + longDate(q.pay) + '</td></tr>'; }
+    $("pd-upcoming").innerHTML = '<div style="margin:4px 0 4px;font-weight:600">Your next pay periods</div><div class="scroll"><table><thead><tr><th>Period (ends on cut-off)</th><th>Paid</th></tr></thead><tbody>' + up + '</tbody></table></div>';
+  }
+  function rateOptionsByName(sel) { return payday().rates.map(function (r) { return '<option value="' + esc(r.name) + '"' + (r.name === sel ? ' selected' : '') + '>' + esc(r.name) + ' (' + money(r.rate) + ')</option>'; }).join(""); }
+  // The list of swaps and extras for the period on screen. Rebuilt only when rows are added or removed, or the period changes.
+  function fillAdj() {
+    var d = payday(), per = payPeriod(state.payOffset || 0), list = periodAdj(d, per);
+    $("pd-adj").innerHTML = list.length ? list.map(function (a, i) {
+      var extra = a.kind !== "swap";
+      return '<div class="adjrow" data-i="' + i + '"><select data-ak="kind" aria-label="Type of change"><option value="swap"' + (extra ? '' : ' selected') + '>Swap</option><option value="extra"' + (extra ? ' selected' : '') + '>Extra</option></select>' +
+        '<input type="number" data-ak="hours" value="' + a.hours + '" step="0.25" min="0" inputmode="decimal" aria-label="Hours"> h at ' +
+        '<select data-ak="rate" aria-label="Rate">' + rateOptionsByName(a.rate) + '</select>' +
+        '<span class="adjmult"' + (extra ? '' : ' hidden') + '>\u00d7 <input type="number" data-ak="mult" value="' + (a.mult || 1) + '" step="0.05" min="0.1" inputmode="decimal" aria-label="Pay multiplier"></span>' +
+        '<button type="button" class="quiet danger" data-adel="' + i + '">Remove</button></div>';
+    }).join("") : '<div class="fine" style="margin-bottom:6px">None. This pay period is your usual hours.</div>';
+  }
+  function renderPaydaySimple(d, per, today, gbp) {
+    var days = dayDiff(per.start, per.end) + 1, weeks = days / 7, usual = usualRate(d), list = periodAdj(d, per);
+    var baseH = d.shours * weeks, swapH = 0, extraH = 0, groups = {}, order = [];
+    function add(name, rate, mult, hours) { var k = name + "|" + rate + "|" + mult; if (!groups[k]) { groups[k] = { name: name, rate: rate, mult: mult, hours: 0 }; order.push(k); } groups[k].hours += hours; }
+    list.forEach(function (a) { if (a.kind === "swap") swapH += a.hours; else extraH += a.hours; });
+    add(usual.name, usual.rate, 1, Math.max(0, baseH - swapH));
+    list.forEach(function (a) { var r = rateByName(a.rate) || usual; if (a.kind === "swap") add(r.name, r.rate, 1, a.hours); else add(r.name, r.rate, a.mult > 0 ? a.mult : 1, a.hours); });
+    var gross = 0, hoursPaid = 0;
+    var rows = order.map(function (k) { var g = groups[k], pay = g.hours * g.rate * g.mult; gross += pay; hoursPaid += g.hours;
+      return '<tr><td>' + esc(g.name) + (g.mult !== 1 ? ' \u00d7' + hrs(g.mult) : '') + '</td><td class="num">' + hrs(g.hours) + '</td><td class="num">' + money(g.rate * g.mult) + '</td><td class="num">' + money(pay) + '</td></tr>'; }).join("");
+    var r = gbp ? payDeductions(gross * 12) : { tax: 0, ni: 0, pen: 0 }, tax = r.tax / 12, ni = r.ni / 12, pen = r.pen / 12, net = gross - tax - ni - pen;
+    var dd = dayDiff(today, per.pay), when = dd > 0 ? "in " + dd + " day" + (dd === 1 ? "" : "s") : dd === 0 ? "today" : Math.abs(dd) + " day" + (Math.abs(dd) === 1 ? "" : "s") + " ago";
+    var selfEmp = state.settings.payType === "self";
+    function drow(label, v, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + '</td><td class="num">' + money(v) + '</td></tr>'; }
+    $("pdOut").innerHTML =
+      '<div class="pdhead"><div><h2 style="margin-bottom:4px">' + (gbp ? 'Expected take-home' : 'Expected pay') + '</h2><div class="big num">' + money(gbp ? net : gross) + '</div>' +
+        (gbp ? '<div class="pdwhen"><b class="num">' + money(gross) + '</b> before tax</div>' : '') + '</div>' +
+        '<div class="pdwhen">Paid <b>' + longDate(per.pay) + '</b> (' + when + ')' + (per.moved ? '<br>moved to the Friday before the weekend' : '') + '<br>Cut-off <b>' + longDate(per.end) + '</b></div></div>' +
+      '<div class="stats">' + stat("Usual hours", hrs(baseH)) + stat("Weeks in this period", hrs(weeks) + " (" + days + " days)") + stat("Swapped to another rate", hrs(swapH) + " h") + stat("Extra hours", hrs(extraH) + " h") + '</div>' +
+      (swapH > baseH + 0.001 ? '<div class="pdwarn">You have swapped ' + hrs(swapH) + ' h but your usual hours for this period are ' + hrs(baseH) + ' h. Use Extra for hours on top.</div>' : '') +
+      '<h3>By rate</h3><div class="scroll"><table style="min-width:0"><thead><tr><th>Rate type</th><th>Hours paid</th><th>Rate</th><th>Pay</th></tr></thead><tbody>' + rows +
+        '<tr class="total"><td>Total before tax</td><td class="num">' + hrs(hoursPaid) + '</td><td></td><td class="num">' + money(gross) + '</td></tr></tbody></table></div>' +
+      (gbp ? '<h3>Deductions</h3><div class="scroll"><table style="min-width:300px"><tbody>' + drow("Pay before tax", gross) + drow("Income tax", -tax) + drow(selfEmp ? "Class 4 National Insurance" : "National Insurance", -ni) + (pen > 0 ? drow(penLabel(), -pen) : "") + drow(selfEmp ? "Left after tax and NI" : "Take-home", net, "total") + '</tbody></table></div>' : '') +
+      '<div class="fine" style="margin-top:10px">Usual pay is ' + hrs(d.shours) + ' h a week \u00d7 ' + hrs(weeks) + ' weeks at ' + esc(usual.name) + ' (' + money(usual.rate) + '/h). ' +
+        (gbp ? 'Tax is estimated as if every month paid like this one (PAYE with tax code 1257L, 2026/27 rates for England, Wales and Northern Ireland). A month with more or less pay than usual can be taxed a little differently on the real payslip, and it evens out over the tax year.' + penNote() + ' <a href="#salary" class="taxlink">How tax is worked out</a>.' : 'Tax is only estimated for GBP.') + '</div>';
+  }
   function renderPayday() {
+    var d0 = payday(), simple0 = d0.basis === "simple";
+    [].forEach.call(document.querySelectorAll("#pd-basis button"), function (b) { var on = (b.getAttribute("data-basis") === "simple") === simple0; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+    $("pd-simple").hidden = !simple0; $("pd-xbox").hidden = simple0;
+    if (simple0) {
+      var per0 = payPeriod(state.payOffset || 0);
+      $("pd-period").textContent = nice(per0.start, parse(per0.start).getFullYear() !== parse(per0.end).getFullYear()) + " \u2013 " + nice(per0.end, true);
+      renderPaydaySimple(d0, per0, todayStr(), state.settings.currency === "GBP");
+      renderUpcoming(); renderPsPreview(); return;
+    }
     var d = payday(), per = payPeriod(state.payOffset || 0), today = todayStr(), gbp = state.settings.currency === "GBP";
     $("pd-period").textContent = nice(per.start, parse(per.start).getFullYear() !== parse(per.end).getFullYear()) + " – " + nice(per.end, true);
     var list = Object.keys(state.entries).sort().filter(function (k) { return k >= per.start && k <= per.end; }).map(function (k) { return state.entries[k]; });
@@ -1270,6 +1357,10 @@ label.check input { width: auto; }
       fillRateType("pd-xrate", null, false); $("pd-xrate").value = String(xi);
     }
     scheduleVisibility(d);
+    if (!(a && a.id && (a.id === "pd-shours" || a.id === "pd-srate"))) {
+      $("pd-shours").value = d.shours; $("pd-srate").innerHTML = rateOptionsByName(usualRate(d).name);
+    }
+    if (!(a && a.closest && a.closest("#pd-adj"))) fillAdj();
     if (!(a && a.closest && a.closest("#pd-rates"))) {
       $("pd-rates").innerHTML = d.rates.map(function (r, i) {
         return '<div class="raterow"><input type="text" data-rname="' + i + '" value="' + esc(r.name) + '" aria-label="Rate name" maxlength="40"><input type="number" data-rval="' + i + '" value="' + r.rate + '" step="0.01" min="0" inputmode="decimal" aria-label="Hourly rate for ' + esc(r.name) + '"><button type="button" class="quiet danger" data-rdel="' + i + '"' + (d.rates.length === 1 ? ' disabled' : '') + '>Remove</button></div>';
@@ -1306,6 +1397,7 @@ label.check input { width: auto; }
     savePayday(d); refreshRatePickers(); renderPayday();
   }
   function refreshRatePickers() {
+    var dd = payday(); $("pd-srate").innerHTML = rateOptionsByName(usualRate(dd).name); fillAdj();
     ["ps-type", "pd-xrate"].forEach(function (id) { var cur = $(id).value; fillRateType(id, null, id === "ps-type"); if ($(id).querySelector('option[value="' + cur + '"]')) $(id).value = cur; });
     var cur = $("f-ratetype").value; fillRateType("f-ratetype", null, false); $("f-ratetype").value = $("f-ratetype").querySelector('option[value="' + cur + '"]') ? cur : "other";
   }
@@ -1476,7 +1568,7 @@ label.check input { width: auto; }
     "q-shifts": [0, 7, 1, 1], "q-paid": [0, 24, 0.25, 0.25], "q-worked": [0, 24, 0.25, 0.25], "q-rate": [0, 50, 0.01, 0.01], "q-mult": [1, 3, 0.05, 0.05],
     "s-hours": [0, 80, 0.25, 0.25], "s-rate": [0, 50, 0.01, 0.01], "s-weeks": [1, 52, 1, 1], "s-othours": [0, 24, 0.25, 0.25], "s-otmult": [1, 3, 0.05, 0.05],
     "pn-pct": [0, 20, 0.5, 0.5], "pn-emp": [0, 20, 0.5, 0.5],
-    "pd-cutoff": [1, 31, 1, 1], "pd-payday": [1, 31, 1, 1], "pd-xshifts": [0, 20, 1, 1], "pd-xhours": [0, 24, 0.25, 0.25],
+    "pd-shours": [0, 80, 0.25, 0.25], "pd-cutoff": [1, 31, 1, 1], "pd-payday": [1, 31, 1, 1], "pd-xshifts": [0, 20, 1, 1], "pd-xhours": [0, 24, 0.25, 0.25],
     "ps-paid": [0, 24, 0.25, 0.25], "ps-worked": [0, 24, 0.25, 0.25], "ps-mult": [1, 3, 0.05, 0.05],
     "fu-mpg": [1, 80, 0.1, 0.1], "fu-dist": [0, 600, 1, 1], "fu-shifts": [0, 7, 1, 1], "fu-price": [100, 250, 0.1, 0.1], "fu-step": [0.5, 10, 0.5, 0.5], "fu-pstep": [0.5, 20, 0.5, 0.5]
   };
@@ -1628,9 +1720,42 @@ label.check input { width: auto; }
     ["pn-type", "pn-basis"].forEach(function (id) { $(id).addEventListener("change", pensionInput); });
     $("s-weeks").addEventListener("change", function () { $("s-weeks").value = salary().weeks; });
     // Pay day tab
-    $("pd-prev").onclick = function () { state.payOffset = (state.payOffset || 0) - 1; renderPayday(); };
-    $("pd-next").onclick = function () { state.payOffset = (state.payOffset || 0) + 1; renderPayday(); };
-    $("pd-now").onclick = function () { state.payOffset = 0; renderPayday(); };
+    $("pd-prev").onclick = function () { state.payOffset = (state.payOffset || 0) - 1; fillAdj(); renderPayday(); };
+    $("pd-next").onclick = function () { state.payOffset = (state.payOffset || 0) + 1; fillAdj(); renderPayday(); };
+    $("pd-now").onclick = function () { state.payOffset = 0; fillAdj(); renderPayday(); };
+    $("pd-basis").addEventListener("click", function (ev) {
+      var v = ev.target.getAttribute && ev.target.getAttribute("data-basis"); if (!v) return;
+      var d = payday(); d.basis = v === "logged" ? "logged" : "simple"; savePayday(d); renderPayday();
+    });
+    $("pd-shours").addEventListener("input", function () { var d = payday(), v = num($("pd-shours").value); if (v >= 0) { d.shours = v; savePayday(d); renderPayday(); } });
+    $("pd-srate").addEventListener("change", function () { var d = payday(); d.srate = $("pd-srate").value; savePayday(d); renderPayday(); });
+    function editAdj(fn) {
+      var d = payday(), per = payPeriod(state.payOffset || 0), list = periodAdj(d, per).map(function (a) { return Object.assign({}, a); });
+      fn(list, d);
+      if (list.length) d.adj[per.end] = list; else delete d.adj[per.end];
+      var keys = Object.keys(d.adj).sort(); while (keys.length > 36) delete d.adj[keys.shift()]; // keep about three years
+      savePayday(d);
+    }
+    function otherRateName(d) { var u = usualRate(d), o = d.rates.filter(function (r) { return r.name !== u.name; })[0]; return (o || u).name; }
+    $("pd-addswap").onclick = function () { editAdj(function (list, d) { list.push({ kind: "swap", hours: 12, rate: otherRateName(d), mult: 1 }); }); fillAdj(); renderPayday(); };
+    $("pd-addextra").onclick = function () { editAdj(function (list, d) { list.push({ kind: "extra", hours: 12, rate: usualRate(d).name, mult: 1 }); }); fillAdj(); renderPayday(); };
+    function adjChange(ev) {
+      var t = ev.target, key = t.getAttribute && t.getAttribute("data-ak"), row = t.closest && t.closest(".adjrow"); if (!key || !row) return;
+      var i = +row.getAttribute("data-i");
+      editAdj(function (list) {
+        if (!list[i]) return;
+        if (key === "kind") { list[i].kind = t.value === "swap" ? "swap" : "extra"; row.querySelector(".adjmult").hidden = list[i].kind === "swap"; }
+        else if (key === "rate") list[i].rate = t.value;
+        else { var v = num(t.value); if (v >= 0) list[i][key] = v; }
+      });
+      renderPayday();
+    }
+    $("pd-adj").addEventListener("input", adjChange);
+    $("pd-adj").addEventListener("change", adjChange);
+    $("pd-adj").addEventListener("click", function (ev) {
+      var i = ev.target.getAttribute && ev.target.getAttribute("data-adel"); if (i == null) return;
+      editAdj(function (list) { list.splice(+i, 1); }); fillAdj(); renderPayday();
+    });
     ["pd-cutoff", "pd-payday", "pd-xshifts", "pd-xhours"].forEach(function (id) { $(id).addEventListener("input", paydayInput); });
     ["pd-month", "pd-weekend", "pd-xrate", "pd-cutmode", "pd-cutnth", "pd-cutdow", "pd-paymode", "pd-paynth", "pd-paydow"].forEach(function (id) { $(id).addEventListener("change", paydayInput); });
     $("pd-rates").addEventListener("input", ratesInput);
@@ -1745,6 +1870,18 @@ label.check input { width: auto; }
         if (src.payday && typeof src.payday === "object") {
           var pdk = nums(src.payday, ["cutoff", "payDay", "xshifts", "xhours"]) || {};
           pdk.payMonth = src.payday.payMonth === "next" ? "next" : "same"; pdk.weekend = src.payday.weekend !== false;
+          pdk.basis = src.payday.basis === "logged" ? "logged" : "simple";
+          if (typeof src.payday.shours === "number" && src.payday.shours >= 0) pdk.shours = src.payday.shours;
+          if (typeof src.payday.srate === "string") pdk.srate = src.payday.srate.slice(0, 40);
+          if (src.payday.adj && typeof src.payday.adj === "object") {
+            pdk.adj = {};
+            Object.keys(src.payday.adj).forEach(function (k) {
+              if (!/^\d{4}-\d\d-\d\d$/.test(k) || !Array.isArray(src.payday.adj[k])) return;
+              pdk.adj[k] = src.payday.adj[k].filter(function (a) { return a && typeof a.hours === "number" && a.hours >= 0; }).slice(0, 30).map(function (a) {
+                return { kind: a.kind === "swap" ? "swap" : "extra", hours: a.hours, rate: typeof a.rate === "string" ? a.rate.slice(0, 40) : "", mult: typeof a.mult === "number" && a.mult > 0 ? a.mult : 1 };
+              });
+            });
+          }
           ["cutMode", "payMode"].forEach(function (k) { if (src.payday[k] === "weekday" || src.payday[k] === "day") pdk[k] = src.payday[k]; });
           ["cutNth", "payNth", "cutDow", "payDow"].forEach(function (k) { if (typeof src.payday[k] === "number") pdk[k] = src.payday[k]; });
           if (typeof src.payday.xrate === "string") pdk.xrate = src.payday.xrate.slice(0, 40);

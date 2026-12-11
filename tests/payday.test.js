@@ -50,8 +50,9 @@ const near = (l, shown, exp, tol = 0.011) => { const v = typeof shown === 'numbe
   await p.click('#pd-next'); await p.click('#pd-next'); eq('short month uses its last day', await p.textContent('#pd-period'), '1 Feb – 28 Feb 2027');
   await p.click('#pd-now');
 
-  // ---------- 2. expected pay across rates ----------
+  // ---------- 2. expected pay across rates (from logged shifts) ----------
   await setSchedule(p, 20, 28, 'same', true);
+  await p.click('#pd-basis [data-basis=logged]');
   await addShift(p, '2026-11-20', 0, 12, 12, 1);   // previous period
   await addShift(p, '2026-11-25', 0, 12, 10, 1);   // Contract
   await addShift(p, '2026-12-02', 1, 12, 11, 1);   // Class 2
@@ -161,6 +162,69 @@ const near = (l, shown, exp, tol = 0.011) => { const v = typeof shown === 'numbe
     await q.waitForTimeout(800); await q.reload(); await q.click('[data-tabbtn=payday]');
     eq('weekday rule saved', [await q.inputValue('#pd-cutmode'), await q.inputValue('#pd-cutnth'), await q.inputValue('#pd-cutdow')], ['weekday', '-2', '5']);
     eq('period after reload', await q.textContent('#pd-period'), '21 Nov – 18 Dec 2026');
+    await q.context().close();
+  }
+
+  // ---------- 6c. usual week: 48 h a week, swaps and extras ----------
+  {
+    const q = await fresh();
+    await setSchedule(q, 20, 28, 'same', true);
+    await q.selectOption('#pd-cutmode', 'weekday'); await q.selectOption('#pd-cutnth', '-2'); await q.selectOption('#pd-cutdow', '5');
+    eq('usual week is the default method', await q.getAttribute('#pd-basis [data-basis=simple]', 'aria-pressed'), 'true');
+    eq('not-booked box hidden in usual-week mode', await q.isHidden('#pd-xbox'), true);
+    await q.fill('#pd-shours', '48'); await q.dispatchEvent('#pd-shours', 'input');
+    const st = async () => q.$$eval('#pdOut .stat', s => Object.fromEntries(s.map(x => [x.querySelector('.k').textContent, x.querySelector('.v').textContent])));
+    const rows = async () => q.$$eval('#pdOut table', t => [...t[0].querySelectorAll('tbody tr')].map(r => [...r.children].map(c => c.textContent)));
+    const takeHome = g => g - incomeTax(g * 12) / 12 - natIns(g * 12) / 12;
+    // 21 Nov - 18 Dec 2026 is 28 days = 4 weeks
+    eq('weeks in period', (await st())['Weeks in this period'], '4 (28 days)');
+    let g = 48 * 4 * 13.49;
+    near('usual pay only', (await rows()).slice(-1)[0][3], g);
+    near('take-home', await q.textContent('#pdOut .big'), takeHome(g));
+    eq('no changes yet', /None\. This pay period is your usual hours/.test(await q.textContent('#pd-adj')), true);
+    // swap 12 h to Class 2
+    await q.click('#pd-addswap');
+    eq('swap defaults to the other rate', await q.inputValue('#pd-adj .adjrow select[data-ak=rate]'), 'Class 2');
+    g += 12 * (17.13 - 13.49);
+    let r = await rows();
+    eq('rows after swap', r.map(x => x[0] + ' ' + x[1]), ['Contract 180', 'Class 2 12', 'Total before tax 192']);
+    near('total after swapping 12 h', r.slice(-1)[0][3], g);
+    // 12 extra hours of Class 2 at time and a half
+    await q.click('#pd-addextra');
+    const extra = q.locator('#pd-adj .adjrow').nth(1);
+    await extra.locator('select[data-ak=rate]').selectOption('Class 2');
+    await extra.locator('input[data-ak=mult]').fill('1.5'); await extra.locator('input[data-ak=mult]').dispatchEvent('input');
+    g += 12 * 17.13 * 1.5;
+    r = await rows();
+    eq('rows with extra', r.map(x => x[0] + ' ' + x[1]), ['Contract 180', 'Class 2 12', 'Class 2 ×1.5 12', 'Total before tax 204']);
+    near('total with extra hours', r.slice(-1)[0][3], g);
+    near('take-home with changes', await q.textContent('#pdOut .big'), takeHome(g));
+    const s2 = await st(); eq('stats', [s2['Usual hours'], s2['Swapped to another rate'], s2['Extra hours']], ['192', '12 h', '12 h']);
+    // switch the swap into an extra and back via the type picker
+    await q.locator('#pd-adj .adjrow').nth(0).locator('select[data-ak=kind]').selectOption('extra');
+    near('swap changed to extra adds the full hours', (await rows()).slice(-1)[0][3], 48 * 4 * 13.49 + 12 * 17.13 + 12 * 17.13 * 1.5);
+    await q.locator('#pd-adj .adjrow').nth(0).locator('select[data-ak=kind]').selectOption('swap');
+    // too many swapped hours warns
+    await q.locator('#pd-adj .adjrow').nth(0).locator('input[data-ak=hours]').fill('200'); await q.locator('#pd-adj .adjrow').nth(0).locator('input[data-ak=hours]').dispatchEvent('input');
+    eq('warns when swapping more than usual hours', /You have swapped 200 h/.test(await q.textContent('#pdOut')), true);
+    await q.locator('#pd-adj .adjrow').nth(0).locator('input[data-ak=hours]').fill('12'); await q.locator('#pd-adj .adjrow').nth(0).locator('input[data-ak=hours]').dispatchEvent('input');
+    // next period: 19 Dec - 22 Jan = 35 days = 5 weeks, no changes carried over
+    await q.click('#pd-next');
+    eq('next period has 5 weeks', (await st())['Weeks in this period'], '5 (35 days)');
+    near('next period is usual pay only', (await rows()).slice(-1)[0][3], 48 * 5 * 13.49);
+    eq('changes belong to their own period', /None\./.test(await q.textContent('#pd-adj')), true);
+    await q.click('#pd-now');
+    eq('changes still there on this period', await q.$$eval('#pd-adj .adjrow', x => x.length), 2);
+    // remove the extra
+    await q.locator('#pd-adj .adjrow').nth(1).locator('[data-adel]').click();
+    near('after removing the extra', (await rows()).slice(-1)[0][3], 48 * 4 * 13.49 + 12 * (17.13 - 13.49));
+    await q.waitForTimeout(800); await q.reload(); await q.click('[data-tabbtn=payday]');
+    eq('usual week and changes saved', [await q.inputValue('#pd-shours'), await q.$$eval('#pd-adj .adjrow', x => x.length)], ['48', 1]);
+    near('same total after reload', (await rows()).slice(-1)[0][3], 48 * 4 * 13.49 + 12 * (17.13 - 13.49));
+    // switching method
+    await q.click('#pd-basis [data-basis=logged]');
+    eq('logged mode shows the shifts view', /No shifts logged between/.test(await q.textContent('#pdOut')), true);
+    await q.click('#pd-basis [data-basis=simple]');
     await q.context().close();
   }
 
