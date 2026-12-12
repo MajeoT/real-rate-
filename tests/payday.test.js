@@ -21,7 +21,8 @@ const near = (l, shown, exp, tol = 0.011) => { const v = typeof shown === 'numbe
   async function openWhen(p) { await p.click('[data-tabbtn=payday]'); if (!(await p.isVisible('#pd-cutwhich'))) await p.click('#pd-when summary'); }
   // which: '-2', '-1', '1'... or 'date'; day: weekday number (0-6) or day of month
   async function setCut(p, which, day) { await openWhen(p); await p.selectOption('#pd-cutwhich', which); await p.selectOption('#pd-cutday', String(day)); }
-  async function setPay(p, day) { await openWhen(p); await p.selectOption('#pd-payday', String(day)); }
+  async function setPay(p, day) { await openWhen(p); await p.selectOption('#pd-paywhich', 'date'); await p.selectOption('#pd-payday', String(day)); }
+  async function setPayRule(p, which, dow) { await openWhen(p); await p.selectOption('#pd-paywhich', which); await p.selectOption('#pd-payday', String(dow)); }
   async function setSchedule(p, cutoff, payDay, month, weekend) {
     await setCut(p, 'date', cutoff); await setPay(p, payDay);
     if ((await p.isChecked('#pd-weekend')) !== weekend) await p.click('#pd-weekend');
@@ -178,6 +179,39 @@ const near = (l, shown, exp, tol = 0.011) => { const v = typeof shown === 'numbe
     await q.waitForTimeout(800); await q.reload(); await q.click('[data-tabbtn=payday]');
     eq('cut-off rule saved', [await q.inputValue('#pd-cutwhich'), await q.inputValue('#pd-cutday'), await q.inputValue('#pd-payday')], ['-2', '5', '28']);
     eq('period after reload', await q.textContent('#pd-period'), '21 Nov – 18 Dec 2026');
+    await q.context().close();
+  }
+
+  // ---------- 6b2. paid on the last Friday of the month ----------
+  {
+    const q = await fresh();
+    await setCut(q, '-2', 5); await setPayRule(q, '-1', 5);
+    eq('pay day choices include Last + Friday', [await q.inputValue('#pd-paywhich'), await q.inputValue('#pd-payday')], ['-1', '5']);
+    eq('summary says last Friday', (await q.textContent('#pd-whensum')).replace('Change', ''), 'Cut-off the 2nd to last Friday of the month, paid on the last Friday');
+    eq('cut-off Fri 18 Dec, paid Fri 25 Dec', /Paid Fri 25 Dec 2026 \(in 14 days\)/.test(await head(q)), true);
+    const fridays = (y, m) => { const x = new Date(y, m, 1), out = []; for (let d = 1; d <= new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); d++) if (new Date(x.getFullYear(), x.getMonth(), d).getDay() === 5) out.push(new Date(x.getFullYear(), x.getMonth(), d)); return out; };
+    const D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const long = d => D[d.getDay()] + ' ' + d.getDate() + ' ' + M[d.getMonth()] + ' ' + d.getFullYear();
+    let y = 2026, m = 11, bad = 0;
+    for (let i = 0; i < 24; i++) {
+      const f = fridays(y, m), cut = f[f.length - 2], pay = f[f.length - 1]; // last Friday is always after the 2nd to last
+      const when = await head(q);
+      if (!when.includes('Paid ' + long(pay)) || !when.includes('cut-off ' + long(cut))) { bad++; if (bad < 4) fails.push(`${y}-${m + 1}: "${when}", expected cut-off ${long(cut)}, paid ${long(pay)}`); }
+      await q.click('#pd-next'); m++; if (m > 11) { m = 0; y++; }
+    }
+    eq('24 months: cut-off 2nd to last Friday, paid the last Friday', bad, 0);
+    await q.click('#pd-now');
+    // a last-Friday pay day before the cut-off rolls into the next month
+    await setCut(q, 'date', 28);
+    eq('cut-off Sat 28 Nov is paid on the next last Friday, 25 Dec', /Paid Fri 25 Dec 2026[\s\S]*cut-off Sat 28 Nov 2026/.test(await head(q)), true);
+    await q.click('#pd-next');
+    eq('cut-off Mon 28 Dec: last Friday (25 Dec) has passed, so paid Fri 29 Jan 2027', /Paid Fri 29 Jan 2027[\s\S]*cut-off Mon 28 Dec 2026/.test(await head(q)), true);
+    await q.click('#pd-now');
+    // the 12 Dec view between cut-off and pay day
+    await setCut(q, '-2', 5);
+    await q.clock.setFixedTime(new Date('2026-12-21T10:00:00')); await q.reload(); await q.click('[data-tabbtn=payday]');
+    eq('21 Dec: still shows the 25 Dec pay', [await q.textContent('#pd-period'), /Paid Fri 25 Dec 2026 \(in 4 days\)/.test(await head(q))], ['21 Nov – 18 Dec 2026', true]);
+    eq('saved after reload', [await q.inputValue('#pd-paywhich'), await q.inputValue('#pd-payday')], ['-1', '5']);
     await q.context().close();
   }
 
