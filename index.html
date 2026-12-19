@@ -250,6 +250,11 @@ label.check input { width: auto; }
 #pd-upcoming td, #pd-upcoming th { padding: 4px 6px; }
 .raterow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; margin-bottom: 6px; }
 .raterow input { padding: 6px 8px; }
+.trybtn { display: block; margin: 3px 0 0 auto; padding: 2px 6px; font-size: 12px; color: var(--accent); white-space: nowrap; }
+tr.tried td { background: var(--accent-soft); }
+.wasline { display: block; font-size: 11px; color: var(--muted); font-family: var(--font-body); }
+.trysum { margin-top: 10px; padding: 10px 12px; border-radius: 5px; background: var(--accent-soft); font-size: 13px; }
+.trysum button { margin-left: 4px; }
 .ratetag { display: block; font-size: 11px; color: var(--muted); font-family: var(--font-body); }
 .numctl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; align-items: center; }
 .numctl[hidden] { display: none; }
@@ -315,6 +320,9 @@ label.check input { width: auto; }
   #log td.act { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; gap: 6px; }
   #log td.dt::before, #log td.act::before { content: none; }
   #log td.act button { padding: 8px 12px; border-color: var(--line); }
+  .trybtn { margin: 4px 0 0; padding: 6px 10px; border-color: var(--line); }
+  #log tr.tried { background: var(--accent-soft); }
+  #log tr.tried td { background: none; }
   .stepper { gap: 8px; }
   .stepper .arrows { flex-direction: row; gap: 6px; }
   .stepper .arrows button { min-width: 44px; min-height: 40px; font-size: 13px; line-height: 1; border-color: var(--line); }
@@ -328,7 +336,7 @@ label.check input { width: auto; }
   <header>
     <div class="brand">
       <!-- Version: four decimals, start 0.1000, add 0.0001 to the last decimal on every update. -->
-      <h1>Real Rate <span class="ver num" title="Version">0.1023</span></h1>
+      <h1>Real Rate <span class="ver num" title="Version">0.1024</span></h1>
       <div class="by">Made by <a href="https://twitter.com/ToejahMM" target="_blank" rel="noopener noreferrer">@ToejahMM</a></div>
     </div>
     <span class="status" id="status" role="status">Loading…</span>
@@ -1363,8 +1371,12 @@ label.check input { width: auto; }
     var rows = order.map(function (k) { var g = groups[k]; return '<tr><td>' + esc(g.name) + (g.mult !== 1 ? ' ×' + hrs(g.mult) : '') + '</td><td class="num">' + g.shifts + '</td><td class="num">' + hrs(g.hours) + '</td><td class="num">' + money(g.rate * g.mult) + '</td><td class="num">' + money(g.pay) + '</td></tr>'; }).join("");
     if (extra > 0) rows += '<tr class="sub"><td>Not booked yet: ' + esc(xr.name) + '</td><td class="num">' + d.xshifts + '</td><td class="num">' + hrs(xh) + '</td><td class="num">' + money(xr.rate) + '</td><td class="num">' + money(extra) + '</td></tr>';
     var shifts = list.map(function (e) {
-      var m = e.mult || 1;
-      return '<tr' + (e.date > today ? ' class="ahead"' : '') + '><td>' + longDate(e.date) + (e.date > today ? ' <span class="ratetag" style="display:inline">booked</span>' : '') + '</td><td>' + esc(e.rateName || "Other rate") + (m !== 1 ? ' ×' + hrs(m) : '') + '</td><td class="num">' + hrs(e.paid) + '</td><td class="num">' + money(e.rate * m) + '</td><td class="num">' + money(e.paid * e.rate * m) + '</td></tr>';
+      var m = e.mult || 1, tr = triedRate(e);
+      if (tr) {
+        var was = e.paid * e.rate * m, now = e.paid * tr.rate * m, df = now - was;
+        return '<tr class="tried"><td>' + longDate(e.date) + '</td><td>' + esc(tr.name) + ' (what if)' + (m !== 1 ? ' \u00d7' + hrs(m) : '') + '<span class="wasline">paid as ' + esc(e.rateName || "Other rate") + '</span>' + tryButton(e) + '</td><td class="num">' + hrs(e.paid) + '</td><td class="num">' + money(tr.rate * m) + '</td><td class="num">' + money(now) + '<span class="wasline">' + (df >= 0 ? '+' : '\u2212') + money(Math.abs(df)) + ' vs ' + money(was) + '</span></td></tr>';
+      }
+      return '<tr' + (e.date > today ? ' class="ahead"' : '') + '><td>' + longDate(e.date) + (e.date > today ? ' <span class="ratetag" style="display:inline">booked</span>' : '') + '</td><td>' + esc(e.rateName || "Other rate") + (m !== 1 ? ' ×' + hrs(m) : '') + tryButton(e) + '</td><td class="num">' + hrs(e.paid) + '</td><td class="num">' + money(e.rate * m) + '</td><td class="num">' + money(e.paid * e.rate * m) + '</td></tr>';
     }).join("");
     function drow(label, v, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + '</td><td class="num">' + money(v) + '</td></tr>'; }
     var selfEmp = state.settings.payType === "self";
@@ -1377,7 +1389,7 @@ label.check input { width: auto; }
         '<h3>By rate</h3><div class="scroll"><table><thead><tr><th>Rate type</th><th>Shifts</th><th>Hours paid</th><th>Rate</th><th>Pay</th></tr></thead><tbody>' + rows +
           '<tr class="total"><td>Total before tax</td><td></td><td class="num">' + hrs(hoursPaid + xh) + '</td><td></td><td class="num">' + money(gross) + '</td></tr></tbody></table></div>' +
         (gbp ? '<h3>Deductions</h3><div class="scroll"><table style="min-width:0"><tbody>' + drow("Pay before tax", gross) + drow("Income tax", -tax) + drow(selfEmp ? "Class 4 National Insurance" : "National Insurance", -ni) + (pen > 0 ? drow(penLabel(), -pen) : "") + drow(selfEmp ? "Left after tax and NI" : "Take-home", net, "total") + '</tbody></table></div>' : '') +
-        (list.length ? '<h3>Shifts in this period</h3><div class="scroll"><table><thead><tr><th>Date</th><th>Rate type</th><th>Hours paid</th><th>Rate</th><th>Pay</th></tr></thead><tbody>' + shifts + '</tbody></table></div>' : '')
+        (list.length ? '<h3>Shifts in this period</h3><div class="scroll"><table><thead><tr><th>Date</th><th>Rate type</th><th>Hours paid</th><th>Rate</th><th>Pay</th></tr></thead><tbody>' + shifts + '</tbody></table></div>' + triedLine(list) : '')
         : '<div class="empty" style="margin-top:12px">No shifts logged between ' + nice(per.start, true) + ' and ' + nice(per.end, true) + ' yet. Add one below, or on the Log days tab.</div>') +
       '<div class="fine" style="margin-top:10px">' + (gbp ? 'Tax is estimated as if every month paid like this one (PAYE with tax code 1257L, 2026/27 rates for England, Wales and Northern Ireland). A month with more or fewer shifts than usual can be taxed a little differently on the real payslip, and it evens out over the tax year.' + penNote() + ' <a href="#salary" class="taxlink">How tax is worked out</a>.' : 'Tax is only estimated for GBP.') +
         (!live && d.xshifts > 0 ? ' Shifts not booked yet only count towards a period that has not reached its cut-off.' : '') +
@@ -1522,6 +1534,36 @@ label.check input { width: auto; }
       '<div class="legend"><span><i></i>Real rate</span><span><i class="l"></i>Below paid rate</span><span><i class="n"></i>Paid rate (' + money((total.nominal || 0) * k) + ')</span><span class="num">Top of chart ' + money(max * k) + '</span></div>';
   }
 
+  // "What would this shift have paid at my other rates?" View only: nothing is saved.
+  function triedRate(e) { var i = state.tryRate && state.tryRate[e.date]; return i == null ? null : payday().rates[i] || null; }
+  function cycleTryRate(date) {
+    var e = state.entries[date]; if (!e) return;
+    var rates = payday().rates, others = [];
+    rates.forEach(function (r, i) { if (Math.abs(r.rate - e.rate) > 0.0001) others.push(i); });
+    if (!others.length) { flash("Add another rate on the Pay day tab to compare."); return; }
+    state.tryRate = state.tryRate || {};
+    var cur = state.tryRate[date], pos = cur == null ? -1 : others.indexOf(cur);
+    if (pos + 1 < others.length) state.tryRate[date] = others[pos + 1]; else delete state.tryRate[date];
+    render();
+  }
+  function tryButton(e) {
+    var r = triedRate(e), others = payday().rates.filter(function (x) { return Math.abs(x.rate - e.rate) > 0.0001; });
+    var last = r && others.length && Math.abs(others[others.length - 1].rate - r.rate) < 0.0001 && others[others.length - 1].name === r.name;
+    return '<button type="button" class="quiet trybtn" data-try="' + e.date + '" title="See what this shift would pay at your other rates">' + (!r ? '\u21c4 Try other rate' : last ? '\u21ba Back to actual' : '\u21c4 Next rate') + '</button>';
+  }
+  // Total for a list of shifts at the rates being tried, against what they actually pay.
+  function triedTotals(list) {
+    var actual = 0, tried = 0, any = false;
+    list.forEach(function (e) { var m = e.mult || 1, r = triedRate(e); actual += e.paid * e.rate * m; tried += e.paid * (r ? r.rate : e.rate) * m; if (r) any = true; });
+    return { any: any, actual: actual, tried: tried, diff: tried - actual };
+  }
+  function triedLine(list, k) {
+    var t = triedTotals(list); if (!t.any) return "";
+    k = k || 1;
+    return '<div class="trysum">At the rates you are trying, these shifts would pay <b>' + money(t.tried * k) + '</b>' + (k !== 1 ? ' after tax' : ' before tax') +
+      ', <b class="' + (t.diff >= 0 ? 'pos' : 'neg') + '">' + (t.diff >= 0 ? '+' : '\u2212') + money(Math.abs(t.diff * k)) + '</b> compared with what you were paid. Nothing is changed. ' +
+      '<button type="button" class="quiet" data-tryreset="1">Show actual rates</button></div>';
+  }
   function stepper(e, f) {
     var what = f === "worked" ? "hours worked" : "hours paid", d = e.date;
     return '<span class="stepper"><span class="num">' + hrs(e[f]) + '</span><span class="arrows">' +
@@ -1534,16 +1576,20 @@ label.check input { width: auto; }
     $("whatifBtn").textContent = $("whatif").hidden ? "What if I was paid a different rate?" : "Close what-if";
     if (!list.length) { el.innerHTML = '<div class="empty">Nothing logged for ' + (state.mode === "custom" ? "these dates" : "this period") + ".</div>"; return; }
     var rows = list.slice().reverse().map(function (e) {
-      var m = e.mult || 1, gross = e.paid * e.rate * m, pay = gross * k, real = e.worked > 0 ? pay / e.worked : null, d = parse(e.date);
-      return '<tr class="' + (state.editing === e.date ? "editing" : "") + '"><td class="dt">' + DOW[d.getDay()] + " " + nice(e.date, true) + "</td>" +
-        '<td data-label="Worked">' + stepper(e, "worked") + '</td><td data-label="Paid">' + stepper(e, "paid") + '</td><td class="num" data-label="Rate">' + money(e.rate) + (e.rateName ? '<span class="ratetag">' + esc(e.rateName) + '</span>' : '') + (m !== 1 ? ' <small style="color:var(--muted)">&times;' + m + ' = ' + money(e.rate * m) + '/h</small>' : '') + '</td>' +
-        (after ? '<td class="num" data-label="Pay">' + money(gross) + '</td>' : '') +
-        '<td class="num" data-label="' + (after ? "Take-home" : "Pay") + '">' + money(pay) + '</td>' +
+      var m = e.mult || 1, tr = triedRate(e), rate = tr ? tr.rate : e.rate, gross = e.paid * rate * m, pay = gross * k, real = e.worked > 0 ? pay / e.worked : null, d = parse(e.date);
+      var was = tr ? e.paid * e.rate * m : 0, diff = gross - was;
+      var wasPay = tr ? '<span class="wasline">' + (diff >= 0 ? '+' : '\u2212') + money(Math.abs(diff * k)) + ' vs ' + money(was * k) + '</span>' : '';
+      return '<tr class="' + (state.editing === e.date ? "editing" : "") + (tr ? " tried" : "") + '"><td class="dt">' + DOW[d.getDay()] + " " + nice(e.date, true) + "</td>" +
+        '<td data-label="Worked">' + stepper(e, "worked") + '</td><td data-label="Paid">' + stepper(e, "paid") + '</td><td class="num" data-label="Rate">' + money(rate) +
+          (tr ? '<span class="ratetag">' + esc(tr.name) + ' (what if)</span><span class="wasline">paid ' + money(e.rate) + (e.rateName ? ' ' + esc(e.rateName) : '') + '</span>' : (e.rateName ? '<span class="ratetag">' + esc(e.rateName) + '</span>' : '')) +
+          (m !== 1 ? ' <small style="color:var(--muted)">&times;' + m + ' = ' + money(rate * m) + '/h</small>' : '') + tryButton(e) + '</td>' +
+        (after ? '<td class="num" data-label="Pay">' + money(gross) + (tr ? '<span class="wasline">' + (diff >= 0 ? '+' : '\u2212') + money(Math.abs(diff)) + ' vs ' + money(was) + '</span>' : '') + '</td>' : '') +
+        '<td class="num" data-label="' + (after ? "Take-home" : "Pay") + '">' + money(pay) + wasPay + '</td>' +
         (after ? '<td class="num" data-label="Real rate">' + (e.worked > 0 ? money(gross / e.worked) : "—") + '</td>' : '') +
         '<td class="num" data-label="' + (after ? "Real rate after tax" : "Real rate") + '"><b>' + (real == null ? "—" : money(real)) + '</b></td>' +
         '<td class="act"><button class="quiet" data-copy="' + e.date + '|-1" title="Copy this day to the day before" aria-label="Copy to the day before">&larr; Copy</button><button class="quiet" data-copy="' + e.date + '|1" title="Copy this day to the day after" aria-label="Copy to the day after">Copy &rarr;</button><button class="quiet" data-edit="' + e.date + '">Edit</button><button class="quiet danger" data-del="' + e.date + '">' + (state.confirmDel === e.date ? "Sure?" : "Delete") + '</button></td></tr>';
     }).join("");
-    el.innerHTML = '<div class="scroll"><table' + (after ? ' style="min-width:900px"' : '') + '><thead><tr><th>Date</th><th>Worked</th><th>Paid</th><th>Rate</th>' + (after ? '<th>Pay</th><th>Take-home</th><th>Real rate</th><th>Real rate after tax</th>' : '<th>Pay</th><th>Real rate</th>') + '<th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    el.innerHTML = '<div class="scroll"><table' + (after ? ' style="min-width:900px"' : '') + '><thead><tr><th>Date</th><th>Worked</th><th>Paid</th><th>Rate</th>' + (after ? '<th>Pay</th><th>Take-home</th><th>Real rate</th><th>Real rate after tax</th>' : '<th>Pay</th><th>Real rate</th>') + '<th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' + triedLine(list, k);
   }
 
   function renderStatus() {
@@ -1883,6 +1929,13 @@ label.check input { width: auto; }
     };
     $("wi-rate").addEventListener("input", function () { var v = num($("wi-rate").value); state.whatIf = v >= 0 ? v : null; render(); });
     $("wi-reset").onclick = function () { state.whatIf = null; $("whatif").hidden = true; render(); };
+    // "Try other rate" buttons (Log days list and Pay day shifts list)
+    document.addEventListener("click", function (ev) {
+      var t = ev.target.closest && ev.target.closest("[data-try],[data-tryreset]"); if (!t) return;
+      if (t.hasAttribute("data-tryreset")) { state.tryRate = {}; render(); return; }
+      var date = t.getAttribute("data-try"); cycleTryRate(date);
+      var again = document.querySelector('[data-try="' + date + '"]'); if (again) again.focus();
+    });
     $("log").addEventListener("click", function (ev) {
       var t = ev.target, ed = t.getAttribute && t.getAttribute("data-edit"), del = t.getAttribute && t.getAttribute("data-del"), cp = t.getAttribute && t.getAttribute("data-copy"), st = t.getAttribute && t.getAttribute("data-step");
       if (st) { stepHours(st); }

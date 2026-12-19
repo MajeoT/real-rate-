@@ -115,7 +115,7 @@ const near = (l, shown, exp, tol = 0.011) => { const v = typeof shown === 'numbe
   await addShift(p, '2026-12-02', 0, 8, 8, 1);
   eq('asks before replacing', (await p.textContent('#ps-save')).startsWith('Replace'), true);
   await p.click('#ps-save');
-  const shiftRows = await p.$$eval('#pdOut table', t => [...t[t.length - 1].querySelectorAll('tbody tr')].map(r => r.children[1].textContent + ' ' + r.children[2].textContent));
+  const shiftRows = await p.$$eval('#pdOut table', t => [...t[t.length - 1].querySelectorAll('tbody tr')].map(r => r.children[1].textContent.replace(/⇄.*$/, '') + ' ' + r.children[2].textContent));
   eq('2 Dec replaced with an 8 h Contract shift', shiftRows[1], 'Contract 8');
 
   // ---------- 4. log form rate type ----------
