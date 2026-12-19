@@ -250,6 +250,8 @@ label.check input { width: auto; }
 #pd-upcoming td, #pd-upcoming th { padding: 4px 6px; }
 .raterow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; margin-bottom: 6px; }
 .raterow input { padding: 6px 8px; }
+button.quiet.usebtn { display: block; margin: 3px 0 0 auto; padding: 3px 8px; font-size: 12px; font-weight: 600; color: var(--accent-fg); background: var(--accent); border-color: var(--accent); white-space: nowrap; }
+button.quiet.usebtn:hover { color: var(--accent-fg); border-color: var(--accent); }
 .trybtn { display: block; margin: 3px 0 0 auto; padding: 2px 6px; font-size: 12px; color: var(--accent); white-space: nowrap; }
 tr.tried td { background: var(--accent-soft); }
 .wasline { display: block; font-size: 11px; color: var(--muted); font-family: var(--font-body); }
@@ -321,6 +323,7 @@ tr.tried td { background: var(--accent-soft); }
   #log td.dt::before, #log td.act::before { content: none; }
   #log td.act button { padding: 8px 12px; border-color: var(--line); }
   .trybtn { margin: 4px 0 0; padding: 6px 10px; border-color: var(--line); }
+  button.quiet.usebtn { margin: 4px 0 0; padding: 6px 10px; }
   #log tr.tried { background: var(--accent-soft); }
   #log tr.tried td { background: none; }
   .stepper { gap: 8px; }
@@ -336,7 +339,7 @@ tr.tried td { background: var(--accent-soft); }
   <header>
     <div class="brand">
       <!-- Version: four decimals, start 0.1000, add 0.0001 to the last decimal on every update. -->
-      <h1>Real Rate <span class="ver num" title="Version">0.1024</span></h1>
+      <h1>Real Rate <span class="ver num" title="Version">0.1025</span></h1>
       <div class="by">Made by <a href="https://twitter.com/ToejahMM" target="_blank" rel="noopener noreferrer">@ToejahMM</a></div>
     </div>
     <span class="status" id="status" role="status">Loading…</span>
@@ -1549,7 +1552,8 @@ tr.tried td { background: var(--accent-soft); }
   function tryButton(e) {
     var r = triedRate(e), others = payday().rates.filter(function (x) { return Math.abs(x.rate - e.rate) > 0.0001; });
     var last = r && others.length && Math.abs(others[others.length - 1].rate - r.rate) < 0.0001 && others[others.length - 1].name === r.name;
-    return '<button type="button" class="quiet trybtn" data-try="' + e.date + '" title="See what this shift would pay at your other rates">' + (!r ? '\u21c4 Try other rate' : last ? '\u21ba Back to actual' : '\u21c4 Next rate') + '</button>';
+    return '<button type="button" class="quiet trybtn" data-try="' + e.date + '" title="See what this shift would pay at your other rates">' + (!r ? '\u21c4 Try other rate' : last ? '\u21ba Back to actual' : '\u21c4 Next rate') + '</button>' +
+      (r ? '<button type="button" class="quiet usebtn" data-userate="' + e.date + '" title="Save this rate on the shift">\u2713 Use ' + esc(r.name) + '</button>' : '');
   }
   // Total for a list of shifts at the rates being tried, against what they actually pay.
   function triedTotals(list) {
@@ -1561,7 +1565,7 @@ tr.tried td { background: var(--accent-soft); }
     var t = triedTotals(list); if (!t.any) return "";
     k = k || 1;
     return '<div class="trysum">At the rates you are trying, these shifts would pay <b>' + money(t.tried * k) + '</b>' + (k !== 1 ? ' after tax' : ' before tax') +
-      ', <b class="' + (t.diff >= 0 ? 'pos' : 'neg') + '">' + (t.diff >= 0 ? '+' : '\u2212') + money(Math.abs(t.diff * k)) + '</b> compared with what you were paid. Nothing is changed. ' +
+      ', <b class="' + (t.diff >= 0 ? 'pos' : 'neg') + '">' + (t.diff >= 0 ? '+' : '\u2212') + money(Math.abs(t.diff * k)) + '</b> compared with what you were paid. Nothing is saved unless you press Use on a shift. ' +
       '<button type="button" class="quiet" data-tryreset="1">Show actual rates</button></div>';
   }
   function stepper(e, f) {
@@ -1931,6 +1935,15 @@ tr.tried td { background: var(--accent-soft); }
     $("wi-reset").onclick = function () { state.whatIf = null; $("whatif").hidden = true; render(); };
     // "Try other rate" buttons (Log days list and Pay day shifts list)
     document.addEventListener("click", function (ev) {
+      var u = ev.target.closest && ev.target.closest("[data-userate]");
+      if (u) {
+        var dt = u.getAttribute("data-userate"), e = state.entries[dt], r = e && triedRate(e); if (!r) return;
+        var was = e.rateName ? e.rateName + " (" + money(e.rate) + ")" : money(e.rate);
+        var ne = { date: e.date, worked: e.worked, paid: e.paid, rate: r.rate, mult: e.mult || 1, rateName: r.name };
+        state.entries[dt] = ne; delete state.tryRate[dt]; render();
+        flash(longDate(dt) + " changed from " + was + " to " + r.name + " (" + money(r.rate) + ").");
+        persist(store.saveEntry(ne)); return;
+      }
       var t = ev.target.closest && ev.target.closest("[data-try],[data-tryreset]"); if (!t) return;
       if (t.hasAttribute("data-tryreset")) { state.tryRate = {}; render(); return; }
       var date = t.getAttribute("data-try"); cycleTryRate(date);

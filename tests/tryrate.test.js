@@ -83,7 +83,34 @@ function natIns(i){return Math.max(0,Math.min(i,50270)-12570)*.08+Math.max(0,i-5
   eq('expected take-home at the top unchanged', /£/.test(await p.textContent('#pdOut .big')), true);
   eq('still nothing saved', JSON.stringify((await saved())['2026-12-07']), JSON.stringify(JSON.parse(before)['2026-12-07']));
   await p.click('#pdOut [data-tryreset]');
+  // 8b. "Use this rate" saves the tried rate onto the shift
+  await p.click('[data-tabbtn=log]');
+  const total0 = money((await p.$$eval('#summary .stat', s => s.map(x => x.textContent)))[0].replace('Total pay', ''));
+  await p.click('[data-try="2026-12-07"]');
+  eq('use button appears while trying', await p.isVisible('[data-userate="2026-12-07"]'), true);
+  eq('use button names the rate', (await p.textContent('[data-userate="2026-12-07"]')).trim(), '✓ Use Class 2');
+  await p.click('[data-userate="2026-12-07"]');
+  const e7 = (await saved())['2026-12-07'];
+  eq('saved with the new rate', [e7.rate, e7.rateName, e7.paid, e7.worked], [17.13, 'Class 2', 12, 10]);
+  eq('row no longer shown as what-if', await p.$$eval('#log tr.tried', x => x.length), 0);
+  eq('message says what changed', /Mon 7 Dec 2026 changed from Contract \(£13\.49\) to Class 2 \(£17\.13\)/.test(await p.textContent('#status')), true);
+  near('total pay goes up by the difference', (await p.$$eval('#summary .stat', s => s.map(x => x.textContent)))[0].replace('Total pay', ''), total0 + 12 * (17.13 - 13.49));
+  // and back again
+  await p.click('[data-try="2026-12-07"]');
+  eq('now offers Contract', (await p.textContent('[data-userate="2026-12-07"]')).trim(), '✓ Use Contract');
+  await p.click('[data-userate="2026-12-07"]');
+  eq('back to Contract', [(await saved())['2026-12-07'].rate, (await saved())['2026-12-07'].rateName], [13.49, 'Contract']);
+  // from the Pay day list
+  await p.click('[data-tabbtn=payday]');
+  await p.click('#pdOut [data-try="2026-12-08"]'); await p.click('#pdOut [data-userate="2026-12-08"]');
+  eq('Pay day list: use saves too', [(await saved())['2026-12-08'].rate, (await saved())['2026-12-08'].rateName], [13.49, 'Contract']);
+  await p.click('#pdOut [data-try="2026-12-08"]'); await p.click('#pdOut [data-userate="2026-12-08"]');
+  eq('Pay day list: changed back', (await saved())['2026-12-08'].rateName, 'Class 2');
+  await p.waitForTimeout(300); await p.reload(); await p.click('[data-tabbtn=log]'); await p.click('button[data-mode=week]');
+  eq('changes kept after reload', (await saved())['2026-12-08'].rate, 17.13);
+
   // 9. only one rate: friendly message
+  await p.click('[data-tabbtn=payday]'); if (!(await p.isVisible('#pd-rates [data-rdel="1"]'))) await p.click('#pd-setup summary');
   for (let i = 0; i < 2; i++) { await p.click('#pd-rates [data-rdel="1"]'); }
   await p.click('[data-tabbtn=log]'); await p.click('[data-try="2026-12-07"]');
   eq('one rate: says to add another', /Add another rate/.test(await p.textContent('#status')), true);
