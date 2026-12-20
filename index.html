@@ -339,7 +339,7 @@ tr.tried td { background: var(--accent-soft); }
   <header>
     <div class="brand">
       <!-- Version: four decimals, start 0.1000, add 0.0001 to the last decimal on every update. -->
-      <h1>Real Rate <span class="ver num" title="Version">0.1025</span></h1>
+      <h1>Real Rate <span class="ver num" title="Version">0.1026</span></h1>
       <div class="by">Made by <a href="https://twitter.com/ToejahMM" target="_blank" rel="noopener noreferrer">@ToejahMM</a></div>
     </div>
     <span class="status" id="status" role="status">Loading…</span>
@@ -1685,18 +1685,20 @@ tr.tried td { background: var(--accent-soft); }
   function stopEdit() { state.editing = null; fillFormDefaults(); renderPreview(); renderLog(); }
 
   /* ---------- sliders and nudge buttons ---------- */
-  // id: [slider min, slider max, slider step, nudge step]. Sliders stretch if a typed value is outside the range.
+  // id: [slider min, slider max, slider step, nudge step, centre]. With "centre", the slider is centred on the current value
+  // and spans that fraction either side (so it is proportional to the value) and re-centres when you let go.
+  // Without it the range is fixed, stretching for a bigger value and shrinking back afterwards.
   var RANGES = {
-    "f-worked": [0, 24, 0.25, 0.25], "f-paid": [0, 24, 0.25, 0.25], "f-rate": [0, 50, 0.01, 0.01], "f-mult-x": [1, 3, 0.05, 0.05],
-    "d-rate": [0, 50, 0.01, 0.01], "d-paid": [0, 24, 0.25, 0.25], "d-hpw": [1, 80, 0.25, 0.25], "d-weeks": [1, 52, 1, 1], "d-ot": [1, 3, 0.05, 0.05],
-    "wi-rate": [0, 50, 0.01, 0.01],
-    "p-paid": [0, 80, 0.25, 0.25], "p-worked": [0, 80, 0.25, 0.25], "p-rate": [0, 50, 0.01, 0.01], "p-otpaid": [0, 24, 0.25, 0.25], "p-otworked": [0, 24, 0.25, 0.25], "p-otmult": [1, 3, 0.05, 0.05], "p-ottimes": [0, 20, 1, 1],
-    "q-shifts": [0, 7, 1, 1], "q-paid": [0, 24, 0.25, 0.25], "q-worked": [0, 24, 0.25, 0.25], "q-rate": [0, 50, 0.01, 0.01], "q-mult": [1, 3, 0.05, 0.05],
-    "s-hours": [0, 80, 0.25, 0.25], "s-rate": [0, 50, 0.01, 0.01], "s-weeks": [1, 52, 1, 1], "s-othours": [0, 24, 0.25, 0.25], "s-otmult": [1, 3, 0.05, 0.05],
+    "f-worked": [0, 24, 0.25, 0.25], "f-paid": [0, 24, 0.25, 0.25], "f-rate": [0, 50, 0.01, 0.01, 0.5], "f-mult-x": [1, 3, 0.05, 0.05],
+    "d-rate": [0, 50, 0.01, 0.01, 0.5], "d-paid": [0, 24, 0.25, 0.25], "d-hpw": [1, 80, 0.25, 0.25], "d-weeks": [1, 52, 1, 1], "d-ot": [1, 3, 0.05, 0.05],
+    "wi-rate": [0, 50, 0.01, 0.01, 0.5],
+    "p-paid": [0, 80, 0.25, 0.25], "p-worked": [0, 80, 0.25, 0.25], "p-rate": [0, 50, 0.01, 0.01, 0.5], "p-otpaid": [0, 24, 0.25, 0.25], "p-otworked": [0, 24, 0.25, 0.25], "p-otmult": [1, 3, 0.05, 0.05], "p-ottimes": [0, 20, 1, 1],
+    "q-shifts": [0, 7, 1, 1], "q-paid": [0, 24, 0.25, 0.25], "q-worked": [0, 24, 0.25, 0.25], "q-rate": [0, 50, 0.01, 0.01, 0.5], "q-mult": [1, 3, 0.05, 0.05],
+    "s-hours": [0, 80, 0.25, 0.25], "s-rate": [0, 50, 0.01, 0.01, 0.5], "s-weeks": [1, 52, 1, 1], "s-othours": [0, 24, 0.25, 0.25], "s-otmult": [1, 3, 0.05, 0.05],
     "pn-pct": [0, 20, 0.5, 0.5], "pn-emp": [0, 20, 0.5, 0.5],
     "pd-shours": [0, 80, 0.25, 0.25], "pd-xshifts": [0, 20, 1, 1], "pd-xhours": [0, 24, 0.25, 0.25],
     "ps-paid": [0, 24, 0.25, 0.25], "ps-worked": [0, 24, 0.25, 0.25], "ps-mult": [1, 3, 0.05, 0.05],
-    "fu-mpg": [1, 80, 0.1, 0.1], "fu-dist": [0, 600, 1, 1], "fu-shifts": [0, 7, 1, 1], "fu-price": [100, 250, 0.1, 0.1], "fu-step": [0.5, 10, 0.5, 0.5], "fu-pstep": [0.5, 20, 0.5, 0.5]
+    "fu-mpg": [1, 80, 0.1, 0.1, 0.5], "fu-dist": [0, 600, 1, 1, 1], "fu-shifts": [0, 7, 1, 1], "fu-price": [100, 250, 0.1, 0.1, 0.3], "fu-step": [0.5, 10, 0.5, 0.5], "fu-pstep": [0.5, 20, 0.5, 0.5]
   };
   function decimals(step) { var t = String(step); return t.indexOf(".") < 0 ? 0 : t.length - t.indexOf(".") - 1; }
   function enhanceNumbers() {
@@ -1714,10 +1716,16 @@ tr.tried td { background: var(--accent-soft); }
       inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(minus); wrap.appendChild(inp); wrap.appendChild(plus); wrap.appendChild(range);
       wrap.hidden = inp.hidden;
       new MutationObserver(function () { wrap.hidden = inp.hidden; }).observe(inp, { attributes: true, attributeFilter: ["hidden"] });
+      var dragging = false;
+      function snap(x, up) { var st = cfg[2]; return parseFloat(((up ? Math.ceil(x / st - 1e-9) : Math.floor(x / st + 1e-9)) * st).toFixed(dec)); }
       function syncRange() {
         var v = parseFloat(desc.get.call(inp)); if (!isFinite(v)) return;
-        if (v > +range.max) range.max = Math.ceil(v * 1.25 / cfg[2]) * cfg[2];
-        if (v < +range.min) range.min = Math.floor(v);
+        if (!dragging) {
+          var lo = cfg[0], hi = cfg[1];
+          if (cfg[4] && v > 0) { lo = Math.max(cfg[0], snap(v * (1 - cfg[4]), false)); hi = snap(v * (1 + cfg[4]), true); }
+          else { if (v > hi) hi = snap(v * 1.25, true); if (v < lo) lo = snap(v, false); }
+          range.min = lo; range.max = hi;
+        }
         range.value = v;
       }
       // keep the slider in step when the app fills the box itself
@@ -1729,8 +1737,10 @@ tr.tried td { background: var(--accent-soft); }
         inp.value = String(parseFloat(v.toFixed(dec)));
         events.forEach(function (t) { inp.dispatchEvent(new Event(t, { bubbles: true })); });
       }
-      range.addEventListener("input", function () { setTo(+range.value, ["input"]); });
-      range.addEventListener("change", function () { inp.dispatchEvent(new Event("change", { bubbles: true })); });
+      range.addEventListener("pointerdown", function () { dragging = true; });
+      range.addEventListener("input", function () { if (cfg[4]) dragging = true; setTo(+range.value, ["input"]); });
+      range.addEventListener("change", function () { dragging = false; syncRange(); inp.dispatchEvent(new Event("change", { bubbles: true })); });
+      range.addEventListener("pointerup", function () { if (dragging) { dragging = false; syncRange(); } });
       // tap to nudge; hold to repeat, speeding up after a moment
       function nudge(dir, mult) { var cur = parseFloat(desc.get.call(inp)); if (!isFinite(cur)) cur = cfg[0]; setTo(cur + dir * cfg[3] * mult, ["input"]); }
       [[minus, -1], [plus, 1]].forEach(function (pair) {

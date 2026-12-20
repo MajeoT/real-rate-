@@ -15,4 +15,4 @@ It opens full screen like an app and works without signal. Your data stays in th
 
 `index.html` is built from the app source: `python3 build.py src/real-rate.html`
 
-Checks (need Playwright): `node tests/payday.test.js`, `node tests/tryrate.test.js`, and `node tests/compare-builds.js old/index.html index.html` to confirm two builds show the same figures.
+Checks (need Playwright): `node tests/payday.test.js`, `node tests/tryrate.test.js`, `node tests/sliders.test.js`, and `node tests/compare-builds.js old/index.html index.html` to confirm two builds show the same figures.
