@@ -323,7 +323,7 @@ tr.tried td { background: var(--accent-soft); }
   <header>
     <div class="brand">
       <!-- Version: four decimals, start 0.1000, add 0.0001 to the last decimal on every update. -->
-      <h1>Real Rate <span class="ver num" title="Version">0.1026</span></h1>
+      <h1>Real Rate <span class="ver num" title="Version">0.1027</span></h1>
       <div class="by">Made by <a href="https://twitter.com/ToejahMM" target="_blank" rel="noopener noreferrer">@ToejahMM</a></div>
     </div>
     <span class="status" id="status" role="status">Loading…</span>
@@ -515,8 +515,8 @@ tr.tried td { background: var(--accent-soft); }
         <select id="q-mode"><option value="shift">Per shift</option><option value="total">For the whole week</option></select>
       </label>
       <label for="q-rate">Hourly rate<input id="q-rate" type="number" step="0.01" min="0" inputmode="decimal"></label>
-      <label for="q-paid"><span id="q-paid-t">Hours paid per shift</span><input id="q-paid" type="number" step="0.25" min="0" inputmode="decimal"></label>
-      <label for="q-worked"><span id="q-worked-t">Hours worked per shift</span><input id="q-worked" type="number" step="0.25" min="0" inputmode="decimal"></label>
+      <label for="q-paid"><span id="q-paid-t">Hours paid per shift</span><input id="q-paid" type="number" step="0.25" min="0" max="168" inputmode="decimal"></label>
+      <label for="q-worked"><span id="q-worked-t">Hours worked per shift</span><input id="q-worked" type="number" step="0.25" min="0" max="168" inputmode="decimal"></label>
       <label for="q-mult">Pay multiplier<input id="q-mult" type="number" step="0.05" min="0.1" max="10" inputmode="decimal"></label>
     </div>
     <div id="quickOut" aria-live="polite"></div>
@@ -1027,6 +1027,7 @@ tr.tried td { background: var(--accent-soft); }
   function renderQuick() {
     var q = quick(), s = state.settings, per = q.mode === "shift", gbp = s.currency === "GBP";
     $("q-paid-t").textContent = per ? "Hours paid per shift" : "Hours paid this week";
+    ["q-paid", "q-worked"].forEach(function (id) { var want = per ? "24" : "80"; if ($(id).dataset.rmax !== want) { $(id).dataset.rmax = want; $(id).value = $(id).value; } });
     $("q-worked-t").textContent = per ? "Hours worked per shift" : "Hours worked this week";
     var paidW = per ? q.paid * q.shifts : q.paid, workedW = per ? q.worked * q.shifts : q.worked;
     var pay = paidW * q.rate * q.mult, real = workedW > 0 ? pay / workedW : null, paidRate = paidW > 0 ? pay / paidW : null;
@@ -1703,11 +1704,16 @@ tr.tried td { background: var(--accent-soft); }
       var dragging = false;
       function snap(x, up) { var st = cfg[2]; return parseFloat(((up ? Math.ceil(x / st - 1e-9) : Math.floor(x / st + 1e-9)) * st).toFixed(dec)); }
       function syncRange() {
-        var v = parseFloat(desc.get.call(inp)); if (!isFinite(v)) return;
+        var v = parseFloat(desc.get.call(inp)), base = inp.dataset.rmax ? +inp.dataset.rmax : cfg[1];
+        if (!isFinite(v)) { if (!dragging) { range.min = cfg[0]; range.max = base; } range.value = range.min; return; }
         if (!dragging) {
-          var lo = cfg[0], hi = cfg[1];
+          var lo = cfg[0], hi = base, unit = Math.pow(10, Math.floor(Math.log10(Math.max(base - cfg[0], 1e-9))));
           if (cfg[4] && v > 0) { lo = Math.max(cfg[0], snap(v * (1 - cfg[4]), false)); hi = snap(v * (1 + cfg[4]), true); }
-          else { if (v > hi) hi = snap(v * 1.25, true); if (v < lo) lo = snap(v, false); }
+          else {
+            // a typed value outside the range widens it to the next round number; dragging to the end can never widen it further
+            if (v > hi) hi = Math.ceil(v / unit) * unit;
+            if (v < lo) lo = Math.floor(v / unit) * unit;
+          }
           range.min = lo; range.max = hi;
         }
         range.value = v;

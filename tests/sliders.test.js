@@ -50,6 +50,39 @@ const ok = (l, c, info) => (c ? pass++ : (fail++, fails.push(l + (info ? ': ' + 
   // keyboard on a slider still works and settles
   await rng('s-rate').focus(); await p.keyboard.press('ArrowRight');
   ok('arrow key on a slider changes the value', +(await p.inputValue('#s-rate')) > 0);
+  // Quick week: whole-week hours use 0-80, and dragging to the end again and again never runs away
+  await p.click('[data-tabbtn=week]'); await p.selectOption('#q-mode', 'total');
+  await p.fill('#q-worked', '40'); await p.dispatchEvent('#q-worked', 'input');
+  eq('whole-week hours slider is 0-80', [(await info('q-worked')).min, (await info('q-worked')).max], [0, 80]);
+  for (let i = 0; i < 6; i++) {
+    const bb = await rng('q-worked').boundingBox();
+    await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down();
+    await p.mouse.move(bb.x + bb.width + 40, bb.y + bb.height / 2, { steps: 5 }); await p.mouse.up();
+  }
+  eq('six drags to the far end stop at 80 hours', [+(await p.inputValue('#q-worked')), (await info('q-worked')).max], [80, 80]);
+  await p.fill('#q-worked', '120'); await p.dispatchEvent('#q-worked', 'input');
+  eq('typing 120 widens it once to 120', (await info('q-worked')).max, 120);
+  for (let i = 0; i < 4; i++) {
+    const bb = await rng('q-worked').boundingBox();
+    await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down();
+    await p.mouse.move(bb.x + bb.width + 40, bb.y + bb.height / 2, { steps: 5 }); await p.mouse.up();
+  }
+  eq('dragging to the end keeps it at 120', [+(await p.inputValue('#q-worked')), (await info('q-worked')).max], [120, 120]);
+  await p.selectOption('#q-mode', 'shift'); await p.fill('#q-worked', '10'); await p.dispatchEvent('#q-worked', 'input');
+  eq('per-shift hours back to 0-24', [(await info('q-worked')).min, (await info('q-worked')).max, (await info('q-worked')).pct], [0, 24, 42]);
+  // an empty hours box starts at the left
+  await p.click('[data-tabbtn=log]'); await p.fill('#f-worked', ''); await p.dispatchEvent('#f-worked', 'input');
+  eq('empty Hours worked: handle at the start', (await info('f-worked')).pct, 0);
+  // the same for every fixed hours slider: repeated drags never grow it
+  for (const [tab, id, max] of [['planner', 'p-worked', 80], ['salary', 's-hours', 80], ['log', 'f-paid', 24]]) {
+    await p.click(`[data-tabbtn=${tab}]`);
+    for (let i = 0; i < 4; i++) {
+      const bb = await rng(id).boundingBox();
+      await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down();
+      await p.mouse.move(bb.x + bb.width + 40, bb.y + bb.height / 2, { steps: 5 }); await p.mouse.up();
+    }
+    eq(id + ' stays capped at ' + max, [(await info(id)).max, +(await p.inputValue('#' + id))], [max, max]);
+  }
   // phone
   const m = await b.newPage({ viewport: { width: 360, height: 800 } }); m.on('pageerror', e => errs.push(e.message));
   await m.goto(URL); eq('phone: no sideways scroll', await m.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
